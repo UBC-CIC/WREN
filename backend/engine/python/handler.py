@@ -69,6 +69,7 @@ from wren_engine.progress_tracker import (
     ResolutionStatus,
 )
 from wren_engine.feedback_job_result import (
+    EmptyDraftFeedbackError,
     JobBindingRejectedError,
     NonRetryableFeedbackError,
     coerce_draft_segments,
@@ -2878,6 +2879,99 @@ def parse_feedback_message(raw_body: str) -> dict[str, str]:
     return parsed
 
 
+# Mirrors maxReceiveCount of FeedbackQueue in cdk/lib/stacks/ComputeStack.ts.
+# On this receive a retryable failure sends the message to the DLQ.
+FEEDBACK_MAX_RECEIVE_COUNT = 3
+# Visibility timeout before the 2nd and 3rd attempts. Without this a retry
+# waits out the queue's 16-minute visibility timeout.
+_RETRY_VISIBILITY_SECONDS = (60, 120)
+
+
+def _receive_count(record: dict[str, Any]) -> int:
+    """SQS ApproximateReceiveCount of the record; 1 when missing or invalid."""
+    try:
+        return int(record['attributes']['ApproximateReceiveCount'])
+    except (KeyError, TypeError, ValueError):
+        return 1
+
+
+def _queue_url_from_arn(arn: Any) -> str | None:
+    """Map ``arn:aws:sqs:<region>:<account>:<name>`` to the queue URL."""
+    if not isinstance(arn, str):
+        return None
+    parts = arn.split(':')
+    if len(parts) != 6 or parts[0] != 'arn' or parts[2] != 'sqs' or not all(parts[3:]):
+        return None
+    region, account, name = parts[3], parts[4], parts[5]
+    return f"https://sqs.{region}.amazonaws.com/{account}/{name}"
+
+
+def _get_sqs_client(region: str):
+    return boto3.client(
+        'sqs',
+        region_name=region,
+        config=BotoConfig(connect_timeout=5, read_timeout=5, retries={'max_attempts': 1}),
+    )
+
+
+def _delay_feedback_retry(record: dict[str, Any], receive_count: int) -> None:
+    """Shorten the wait before the next attempt (60 s, then 120 s).
+
+    Best-effort: any failure is logged and the queue's own visibility timeout
+    applies as before.
+    """
+    receipt_handle = record.get('receiptHandle')
+    arn = record.get('eventSourceARN')
+    queue_url = _queue_url_from_arn(arn)
+    if not receipt_handle or not queue_url:
+        return
+    timeout = _RETRY_VISIBILITY_SECONDS[min(max(receive_count, 1), 2) - 1]
+    try:
+        _get_sqs_client(arn.split(':')[3]).change_message_visibility(
+            QueueUrl=queue_url,
+            ReceiptHandle=receipt_handle,
+            VisibilityTimeout=timeout,
+        )
+        logger.info("Feedback retry scheduled in %s s (receive %s)", timeout, receive_count)
+    except Exception as exc:
+        logger.warning("Could not shorten feedback retry delay: %s", exc)
+
+
+def release_debrief_generation(document_id: str) -> None:
+    """Give back the debrief slot reserved by the orchestrator.
+
+    Used when a job fails permanently for system reasons. Same SQL as the TS
+    ``releaseDebriefGeneration``: the ``> 0`` guard keeps the count from going
+    below 0, so a DLQ redrive that repeats the refund is harmless. Opens its
+    own connection; errors are logged and swallowed.
+    """
+    conn = None
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cur:
+            cur.execute(
+                """UPDATE document
+                   SET debrief_generation_count = debrief_generation_count - 1
+                   WHERE id = %s AND debrief_generation_count > 0""",
+                (document_id,),
+            )
+        conn.commit()
+        logger.info("Released debrief slot for document %s", document_id)
+    except Exception as exc:
+        logger.warning("Failed to release debrief slot for document %s: %s", document_id, exc)
+        if conn is not None:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
 def validate_job_binding(
     document_id: str,
     draft_id: str,
@@ -3012,7 +3106,7 @@ def process_feedback_request(
         segments = load_draft_segments(draft_id, conn)
 
         if not segments:
-            raise NonRetryableFeedbackError(f"No segments found for draft {draft_id}")
+            raise EmptyDraftFeedbackError(f"No segments found for draft {draft_id}")
 
         # Step 3b: Load footnotes from draft content (Task 9.3)
         logger.info("Loading draft footnotes...")
@@ -3511,6 +3605,10 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
                         publish_debrief_ready(document_id, draft_id, 0)
                     except Exception as appsync_err:
                         logger.warning("AppSync publish failed after non-retryable error: %s", appsync_err)
+                    # Refund system-side failures only. A truncated response
+                    # (TruncatedFeedbackError) keeps the slot.
+                    if isinstance(job_error, EmptyDraftFeedbackError):
+                        release_debrief_generation(document_id)
                 else:
                     # Defense in depth: a non-retryable error raised before the
                     # binding check means the ids are still unverified.
@@ -3522,6 +3620,30 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             except Exception as job_error:
                 logger.error(f"Error processing job: {str(job_error)}", exc_info=True)
                 failure_count += 1
+                receive_count = _receive_count(record)
+                if receive_count >= FEEDBACK_MAX_RECEIVE_COUNT:
+                    # Last SQS attempt: the message goes to the DLQ after this
+                    # raise. Tell the UI to stop waiting and refund the slot.
+                    if binding_verified:
+                        logger.error(
+                            "Feedback job %s failed on its last SQS attempt (%s); giving up",
+                            job_id,
+                            receive_count,
+                        )
+                        try:
+                            publish_debrief_ready(document_id, draft_id, 0)
+                        except Exception as appsync_err:
+                            logger.warning("AppSync publish failed after final retry: %s", appsync_err)
+                        release_debrief_generation(document_id)
+                    else:
+                        logger.warning(
+                            "Skipping debriefReady publish and refund for job %s: ids not yet verified",
+                            job_id,
+                        )
+                else:
+                    # Only touches this message's own receipt handle, so it is
+                    # safe before the ids are verified.
+                    _delay_feedback_retry(record, receive_count)
                 raise
 
         logger.info(f"Feedback batch completed: {success_count} succeeded, {failure_count} failed")

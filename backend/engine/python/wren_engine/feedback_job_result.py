@@ -23,6 +23,10 @@ class TruncatedFeedbackError(NonRetryableFeedbackError):
     """Model hit max_tokens; the JSON array is incomplete."""
 
 
+class EmptyDraftFeedbackError(NonRetryableFeedbackError):
+    """Draft has no segments; nothing to review (system-side, refundable)."""
+
+
 class JobBindingRejectedError(NonRetryableFeedbackError):
     """SQS message ids failed the DB ownership / draft↔document re-derivation.
 
