@@ -2496,6 +2496,8 @@ def _persist_carried_forward_items(
     segments: list[dict[str, Any]],
     prior_cached: list[CachedFeedbackItem],
     conn: psycopg.Connection,
+    *,
+    commit: bool = True,
 ) -> int:
     """Re-insert carried-forward feedback items under the new draft.
 
@@ -2506,6 +2508,11 @@ def _persist_carried_forward_items(
 
     Idempotent: wipes any existing rows for new_draft_id before inserting so
     SQS retries do not produce duplicate feedback items.
+
+    With ``commit=False`` the caller commits, so the wipe and the re-inserted
+    rows become visible together with the newly generated items. The status
+    endpoint treats any row for the draft as a finished debrief, so committing
+    carried-forward rows on their own would show a partial debrief.
     """
     count = 0
     with conn.cursor() as cur:
@@ -2593,7 +2600,8 @@ def _persist_carried_forward_items(
                 logger.warning(f"Failed to persist carried-forward item: {e}")
                 continue
 
-    conn.commit()
+    if commit:
+        conn.commit()
     return count
 
 
@@ -2953,8 +2961,10 @@ def process_feedback_request(
     """
     conn = None
     resolution_thread: threading.Thread | None = None
-    has_persisted_cf_items: bool = False  # True when _persist_carried_forward_items committed rows
-    cf_count: int = 0                     # count of those rows (for aggregate counters)
+    # True when the partial carry-forward path chose items to reuse. They are
+    # written at Step 8 in the same transaction as the new items.
+    carry_forward_pending: bool = False
+    cf_count: int = 0                     # count of carried-forward rows (for aggregate counters)
     remapped: list = []                   # carried-forward items after index remapping
     try:
         # Step 1: Get database connection
@@ -3047,11 +3057,6 @@ def process_feedback_request(
                             f"Carry-forward: all {len(remapped)} items reused, "
                             f"skipping Bedrock for job {job_id}"
                         )
-                        cf_count = _persist_carried_forward_items(
-                            document_id, draft_id, segments, remapped, conn,
-                        )
-                        has_persisted_cf_items = True
-                        logger.info(f"Persisted {cf_count} carried-forward items for draft {draft_id}")
                         cf_as_items = [
                             {
                                 'error_category_id': cached.item.category,
@@ -3089,8 +3094,16 @@ def process_feedback_request(
                         new_strengths = apply_output_guardrail(
                             new_strengths, document_id=document_id, draft_id=draft_id,
                         )
+                        # Write the reused items only now, after the strength
+                        # fill-in call, and commit them together with the
+                        # fill-in rows so the debrief appears complete at once.
+                        cf_count = _persist_carried_forward_items(
+                            document_id, draft_id, segments, remapped, conn, commit=False,
+                        )
+                        logger.info(f"Persisted {cf_count} carried-forward items for draft {draft_id}")
                         filled = 0
                         if new_strengths:
+                            # Commits the carried-forward rows too.
                             filled = insert_feedback_items(
                                 document_id, draft_id, user_id, new_strengths, segments, conn,
                                 wipe_existing=False,
@@ -3099,6 +3112,8 @@ def process_feedback_request(
                                 "Carry-forward fill-in inserted %s missing strength item(s)",
                                 filled,
                             )
+                        else:
+                            conn.commit()
                         persist_resolution_status(document_id, draft_id, segments, config, conn)
                         safety_net_count = _run_quote_safety_net(
                             document_id, draft_id, user_id, segments, config, doc_type_meta, conn,
@@ -3132,19 +3147,18 @@ def process_feedback_request(
                             all_current_indices = set(current_fps.keys())
                             focus_paragraph_indices = all_current_indices - covered_current_indices
 
-                        cf_count = _persist_carried_forward_items(
-                            document_id, draft_id, segments, remapped, conn,
-                        )
-                        has_persisted_cf_items = True
                         logger.info(
-                            f"Carry-forward: {len(remapped)} reused "
-                            f"({cf_count} persisted), "
+                            f"Carry-forward: {len(remapped)} reused (written with the new items), "
                             f"{len(decision.invalidated)} invalidated, "
                             f"focus on {len(focus_paragraph_indices) if focus_paragraph_indices else 'all'} paragraphs"
                         )
+                        carry_forward_pending = True
         except Exception as cf_err:
             logger.warning(f"Carry-forward evaluation failed, full generation: {cf_err}", exc_info=True)
             focus_paragraph_indices = None
+            remapped = []
+            carry_forward_pending = False
+            cf_count = 0
         # ─── End carry-forward evaluation ─────────────────────────────────────
 
         # Step 4: Load reference material
@@ -3261,8 +3275,8 @@ def process_feedback_request(
             if filtered_count > 0:
                 logger.info(f"Filtered {filtered_count} feedback items outside dept admin selection (kept {len(feedback_items)})")
 
-        # Carried-forward items already committed to DB for unchanged
-        # paragraphs. Built here (before the density trim) so the improvement
+        # Carried-forward items for unchanged paragraphs (written with the new
+        # items at Step 8). Built here (before the density trim) so the improvement
         # gap check sees them; also reused by Step 7c's coverage view.
         cf_phantom_items: list[dict[str, Any]] = [
             {
@@ -3298,7 +3312,7 @@ def process_feedback_request(
             )
 
         # Step 7c: Every displayed / priority category must have a strength item.
-        # When CF items were already committed to DB for unchanged paragraphs,
+        # When CF items are reused for unchanged paragraphs,
         # include them as phantom entries so the coverage check does not
         # treat those categories as missing and insert duplicate strength items.
         # (cf_phantom_items is built above, before the density trim.)
@@ -3356,12 +3370,20 @@ def process_feedback_request(
         # section even when the AI omits verbatim text.
         _synthesize_missing_quotes(feedback_items, segments)
 
+        if carry_forward_pending:
+            # Wipe and re-insert the reused items in this transaction; the
+            # insert below commits them with the new items (or rolls both back).
+            cf_count = _persist_carried_forward_items(
+                document_id, draft_id, segments, remapped, conn, commit=False,
+            )
+            logger.info(f"Persisted {cf_count} carried-forward items for draft {draft_id}")
+
         logger.info("Inserting feedback items...")
-        # Wipe existing rows only on a full regeneration (no CF items were persisted).
-        # When CF items are already in the DB, append without wiping so they survive.
+        # Wipe existing rows only on a full regeneration. With carry-forward the
+        # wipe already ran above, so append to keep the reused rows.
         item_count = insert_feedback_items(
             document_id, draft_id, user_id, feedback_items, segments, conn,
-            wipe_existing=not has_persisted_cf_items,
+            wipe_existing=not carry_forward_pending,
         )
 
         safety_net_count = _run_quote_safety_net(

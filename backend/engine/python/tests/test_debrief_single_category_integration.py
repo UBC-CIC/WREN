@@ -263,7 +263,7 @@ def run_job(
             return [], None
         return prior_factory(snapshot), copy.deepcopy(segments)
 
-    def fake_persist_cf(document_id, new_draft_id, segs, prior_cached, conn):
+    def fake_persist_cf(document_id, new_draft_id, segs, prior_cached, conn, *, commit=True):
         capture.cf_persisted.append(list(prior_cached))
         return len(prior_cached)
 
