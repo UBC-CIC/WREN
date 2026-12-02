@@ -9,6 +9,7 @@ import {
   getPlatformUsagePolicy,
   getPlatformUsagePolicyForAdmin,
   reserveAskMessage,
+  releaseDebriefGeneration,
   reserveDebriefGeneration,
   reserveDocumentUpload,
   reserveDraftCreate,
@@ -154,6 +155,33 @@ describe('platform lifetime usage policy', () => {
     await expect(reserveDebriefGeneration('doc-1', db)).rejects.toBeInstanceOf(
       UsageLimitReachedError,
     );
+  });
+
+  it('releases a reserved debrief generation', async () => {
+    const db = new FakeDb();
+    db.seedPlatformUsagePolicy({ debrief_generation_limit: 5 });
+    db.seedDocument({
+      id: 'doc-1',
+      owner_user_id: 'student-1',
+      document_type_id: 'dt-1',
+      debrief_generation_count: 0,
+    });
+    await reserveDebriefGeneration('doc-1', db);
+    await reserveDebriefGeneration('doc-1', db);
+    expect(await releaseDebriefGeneration('doc-1', db)).toBe(1);
+    expect(db.documents.get('doc-1')?.debrief_generation_count).toBe(1);
+  });
+
+  it('never releases a debrief generation below 0', async () => {
+    const db = new FakeDb();
+    db.seedDocument({
+      id: 'doc-1',
+      owner_user_id: 'student-1',
+      document_type_id: 'dt-1',
+      debrief_generation_count: 0,
+    });
+    expect(await releaseDebriefGeneration('doc-1', db)).toBeNull();
+    expect(db.documents.get('doc-1')?.debrief_generation_count).toBe(0);
   });
 
   it('reserves Ask WREN messages atomically until the lifetime cap', async () => {

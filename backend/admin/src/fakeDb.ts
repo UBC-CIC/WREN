@@ -2081,6 +2081,19 @@ export class FakeDb implements QueryExecutor {
       return [{ debrief_generation_count: row.debrief_generation_count }] as unknown as Row[];
     }
 
+    if (
+      sql.startsWith('UPDATE document') &&
+      sql.includes('SET debrief_generation_count = debrief_generation_count - 1')
+    ) {
+      this.mutationCount += 1;
+      const row = this.documents.get(params[0] as string);
+      if (!row) return [] as unknown as Row[];
+      const current = row.debrief_generation_count ?? 0;
+      if (current <= 0) return [] as unknown as Row[];
+      row.debrief_generation_count = current - 1;
+      return [{ debrief_generation_count: row.debrief_generation_count }] as unknown as Row[];
+    }
+
     if (sql.startsWith('SELECT ask_message_count FROM document WHERE id = $1')) {
       const row = this.documents.get(params[0] as string);
       return (row

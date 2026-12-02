@@ -32,6 +32,7 @@ import {
 import { parseUuidParam } from './uuidParam.js';
 import { resolveQuotedTextForItem } from './quoteResolution.js';
 import {
+  releaseDebriefGeneration,
   reserveDebriefGeneration,
   UsageLimitReachedError,
 } from '@wren/admin/lifetimeUsagePolicy';
@@ -485,10 +486,10 @@ async function handleGetFeedback(event: any): Promise<APIGatewayProxyResult> {
   return {
     statusCode: 200,
     headers: {
-      // Feedback for a specific draftId is immutable once generated — safe to cache
-      // in the browser for 1 hour. Without a draftId the response reflects the latest
-      // draft which can change after resubmission, so we skip caching.
-      'Cache-Control': targetDraftId ? 'private, max-age=3600, immutable' : 'private, no-cache',
+      // A draft's feedback rows are replaced when its debrief is regenerated, and
+      // without a draftId the response follows the latest draft. Either way the
+      // browser must revalidate instead of serving a cached copy.
+      'Cache-Control': 'private, no-cache',
     },
     body: JSON.stringify({
       items: feedbackRows.map((row: any) =>
@@ -596,19 +597,34 @@ async function handleRequestFeedback(event: any): Promise<APIGatewayProxyResult>
   const draft = draftRows[0];
   const jobId = uuid();
 
+  // DB clock, the same clock that sets feedback_item.created_at. The SPA sends
+  // it back as ?since= on the status poll so rows from an earlier run of this
+  // draft do not count as the new debrief. Read before the reservation so a
+  // failure here costs no slot.
+  const nowRows = await db.query<{ requested_at: unknown }>('SELECT now() AS requested_at');
+  const requestedAt = toIsoDateTime(nowRows[0]?.requested_at);
+
   await reserveDebriefGeneration(documentId, db);
 
-  await sqsClient.send(new SendMessageCommand({
-    QueueUrl: process.env.FEEDBACK_QUEUE_URL!,
-    MessageBody: JSON.stringify({
-      jobId,
-      documentId,
-      draftId: draft.id,
-      userId: actor.userId,
-      writingTypeId: docRows[0].document_type_id,
-      enqueuedAt: new Date().toISOString(),
-    }),
-  }));
+  try {
+    await sqsClient.send(new SendMessageCommand({
+      QueueUrl: process.env.FEEDBACK_QUEUE_URL!,
+      MessageBody: JSON.stringify({
+        jobId,
+        documentId,
+        draftId: draft.id,
+        userId: actor.userId,
+        writingTypeId: docRows[0].document_type_id,
+        enqueuedAt: new Date().toISOString(),
+      }),
+    }));
+  } catch (err) {
+    // The job never reached the engine, so give the reserved slot back.
+    await releaseDebriefGeneration(documentId, db).catch((releaseErr) => {
+      console.error('Failed to release debrief slot after SQS send failure:', releaseErr);
+    });
+    throw err;
+  }
 
   // Publish ai-debrief-ready notification asynchronously (best-effort).
   // The notification is published eagerly on enqueue; the actual "ready"
@@ -633,7 +649,7 @@ async function handleRequestFeedback(event: any): Promise<APIGatewayProxyResult>
   // ignore debriefReady events that are not for the job it just queued.
   return {
     statusCode: 202,
-    body: JSON.stringify({ jobId, status: 'queued', draftId: String(draft.id) }),
+    body: JSON.stringify({ jobId, status: 'queued', draftId: String(draft.id), requestedAt }),
   };
 }
 
@@ -720,10 +736,20 @@ async function handleGetFeedbackStatus(event: any): Promise<APIGatewayProxyResul
     };
   }
 
+  // Optional ?since= (the requestedAt returned by POST): count only rows written
+  // after that job was queued, so an earlier debrief of the same draft does not
+  // read as completed. An absent or invalid value keeps the plain count.
+  const sinceParam = event.queryStringParameters?.since;
+  const sinceMs = typeof sinceParam === 'string' ? Date.parse(sinceParam) : NaN;
+  const sinceIso = Number.isFinite(sinceMs) ? new Date(sinceMs).toISOString() : null;
+
   const feedbackQuery = `
-    SELECT COUNT(*) as count FROM feedback_item WHERE source_draft_id = $1
+    SELECT COUNT(*) as count FROM feedback_item WHERE source_draft_id = $1${sinceIso ? ' AND created_at >= $2::timestamptz' : ''}
   `;
-  const feedbackRows = await db.query(feedbackQuery, [draftRows[0].id]);
+  const feedbackRows = await db.query(
+    feedbackQuery,
+    sinceIso ? [draftRows[0].id, sinceIso] : [draftRows[0].id],
+  );
   const count = parseInt(String((feedbackRows[0] as any)?.count ?? 0), 10);
 
   return {

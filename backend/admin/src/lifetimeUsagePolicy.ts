@@ -205,6 +205,26 @@ export async function reserveDebriefGeneration(
 }
 
 /**
+ * Give back the debrief slot reserved by {@link reserveDebriefGeneration} for a
+ * job that never ran (the queue send failed) or failed on the system side.
+ * Returns the new count, or `null` when nothing was released; the
+ * `debrief_generation_count > 0` guard keeps the count from going below 0.
+ */
+export async function releaseDebriefGeneration(
+  documentId: string,
+  db: QueryExecutor,
+): Promise<number | null> {
+  const rows = await db.query<{ debrief_generation_count: number }>(
+    `UPDATE document
+     SET debrief_generation_count = debrief_generation_count - 1
+     WHERE id = $1 AND debrief_generation_count > 0
+     RETURNING debrief_generation_count`,
+    [documentId],
+  );
+  return rows[0]?.debrief_generation_count ?? null;
+}
+
+/**
  * Atomically reserve one lifetime Ask WREN message slot for this document if
  * under the lifetime cap. Returns the new count, or throws
  * {@link UsageLimitReachedError}.
