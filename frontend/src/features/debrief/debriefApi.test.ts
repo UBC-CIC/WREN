@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { feedbackPath, isUsableDraftId } from './debriefApi';
+import { feedbackPath, isUsableDraftId, regenerateDebrief } from './debriefApi';
+import type { HttpClient } from '@/services';
 
 describe('isUsableDraftId', () => {
   it('rejects the empty-debrief sentinel', () => {
@@ -27,5 +28,36 @@ describe('feedbackPath', () => {
     expect(feedbackPath('doc-1', draftId)).toBe(
       `/v1/documents/doc-1/feedback?draftId=${draftId}`,
     );
+  });
+});
+
+describe('regenerateDebrief', () => {
+  function clientReturning(body: Record<string, unknown>) {
+    const request = vi.fn(
+      async (_path: string, opts: { schema: { parse: (v: unknown) => unknown } }) =>
+        opts.schema.parse(body),
+    );
+    return { request } as unknown as HttpClient;
+  }
+
+  it('passes through the DB time the job was queued', async () => {
+    const client = clientReturning({
+      jobId: 'job-1',
+      status: 'queued',
+      draftId: 'draft-9',
+      requestedAt: '2026-01-02T03:04:05.678Z',
+    });
+    await expect(regenerateDebrief(client, 'doc-1')).resolves.toEqual({
+      draftId: 'draft-9',
+      requestedAt: '2026-01-02T03:04:05.678Z',
+    });
+  });
+
+  it('returns null requestedAt when an older backend omits it', async () => {
+    const client = clientReturning({ jobId: 'job-1', status: 'queued', draftId: 'draft-9' });
+    await expect(regenerateDebrief(client, 'doc-1')).resolves.toEqual({
+      draftId: 'draft-9',
+      requestedAt: null,
+    });
   });
 });

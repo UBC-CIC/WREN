@@ -131,8 +131,11 @@ export interface SidebarDebriefPanelProps {
    * TipTap content stays the source of truth in DocumentEditorPage.
    */
   readonly onBeforeRegenerate?: () => Promise<void>;
-  /** Called after the regenerate POST returns 202 so the page can poll status. */
-  readonly onFeedbackQueued?: () => void;
+  /**
+   * Called after the regenerate POST returns 202 so the page can poll status.
+   * `requestedAt` (null from an older backend) scopes the poll to this job.
+   */
+  readonly onFeedbackQueued?: (requestedAt: string | null) => void;
   /** Called when generation fails without producing items (truncated job). */
   readonly onGenerationFailed?: () => void;
   /** Shown when polling times out or the generation job fails. */
@@ -200,16 +203,20 @@ export function SidebarDebriefPanel({
   const activeDraftId = debriefQuery.data?.draftId ?? effectiveDraftId;
   const applicabilityQuery = useSectionApplicability(environmentId, activeDraftId);
 
+  // Listen during every generation, including page-initiated ones (upload,
+  // resubmit), so a failed job's itemCount=0 event ends the wait. The draft
+  // filter applies only to jobs this panel queued; a stale awaitingDraftId
+  // would hide events for a page-initiated job on a newer draft.
   useDebriefSubscription(
     environmentId,
-    isAwaitingDebrief,
+    isAwaitingDebrief || isGenerating,
     (itemCount) => {
       setIsAwaitingDebrief(false);
       if (itemCount === 0) {
         onGenerationFailedRef.current?.();
       }
     },
-    awaitingDraftId,
+    isAwaitingDebrief ? awaitingDraftId : null,
   );
 
   const didAutoRegenerate = useRef(false);
@@ -232,7 +239,7 @@ export function SidebarDebriefPanel({
       const queued = await regenerateRef.current.mutateAsync();
       const queuedDraftId = queued?.draftId ?? null;
       // POST returned 202 — poll status (and AppSync) until the job finishes.
-      onFeedbackQueuedRef.current?.();
+      onFeedbackQueuedRef.current?.(queued?.requestedAt ?? null);
       setSelectedDraftId(null);
       setAwaitingDraftId(queuedDraftId);
       setIsAwaitingDebrief(true);

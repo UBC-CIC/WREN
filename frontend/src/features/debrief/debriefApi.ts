@@ -151,6 +151,8 @@ export async function fetchDebriefHistory(
 export interface RegenerateDebriefResult {
   /** Draft the job was queued for; null when an older backend omits it. */
   readonly draftId: string | null;
+  /** DB time the job was queued; null when an older backend omits it. */
+  readonly requestedAt: string | null;
 }
 
 export async function regenerateDebrief(
@@ -164,10 +166,11 @@ export async function regenerateDebrief(
         jobId: z.string().optional(),
         status: z.string().optional(),
         draftId: z.string().optional(),
+        requestedAt: z.string().optional(),
       })
       .passthrough(),
   });
-  return { draftId: res.draftId ?? null };
+  return { draftId: res.draftId ?? null, requestedAt: res.requestedAt ?? null };
 }
 
 /** Records an applicable/not-applicable vote for one debrief section (upsert). */

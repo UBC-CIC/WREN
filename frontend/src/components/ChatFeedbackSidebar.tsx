@@ -28,7 +28,7 @@ export interface ChatFeedbackSidebarProps {
   /** Persist editor content as a new draft before AI Debrief regenerate. */
   readonly onBeforeRegenerate?: () => Promise<void>;
   /** Start the page-level feedback status poll after the job is queued. */
-  readonly onFeedbackQueued?: () => void;
+  readonly onFeedbackQueued?: (requestedAt: string | null) => void;
   /** Called when generation fails without producing items. */
   readonly onGenerationFailed?: () => void;
   /** Shown when polling times out or the generation job fails. */

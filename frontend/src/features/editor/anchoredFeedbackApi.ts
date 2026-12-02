@@ -88,12 +88,19 @@ export function generateFeedback(
   });
 }
 
-/** Polls the feedback generation status (`status` + optional `itemCount`). */
+/**
+ * Polls the feedback generation status (`status` + optional `itemCount`).
+ * `since` is the `requestedAt` returned by the regenerate POST: only rows
+ * written after it count, so an earlier debrief of the same draft does not
+ * read as completed.
+ */
 export function fetchFeedbackStatus(
   client: HttpClient,
   documentId: string,
+  since?: string | null,
 ): Promise<FeedbackStatus> {
-  return client.request(`/v1/documents/${documentId}/feedback/status`, {
+  const query = since ? `?since=${encodeURIComponent(since)}` : '';
+  return client.request(`/v1/documents/${documentId}/feedback/status${query}`, {
     schema: feedbackStatusSchema,
   });
 }

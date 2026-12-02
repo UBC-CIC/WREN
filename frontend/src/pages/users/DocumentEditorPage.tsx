@@ -210,6 +210,9 @@ export function DocumentEditorPage() {
   );
   const [feedbackTakingLonger, setFeedbackTakingLonger] = useState(false);
   const feedbackPollStartedAtRef = useRef<number | null>(null);
+  // requestedAt of the panel-queued job: the status poll counts only rows
+  // written after it. null for page-initiated jobs, which target a new draft.
+  const feedbackSinceRef = useRef<string | null>(null);
 
   const state = location.state as {
     documentName?: string;
@@ -591,6 +594,7 @@ export function DocumentEditorPage() {
       void queryClient.invalidateQueries({ queryKey: ['document-draft', envId] });
       setFeedbackGenerationError(undefined);
       setFeedbackTakingLonger(false);
+      feedbackSinceRef.current = null;
       setIsPollingFeedback(true);
       void generateFeedback(apiClient, envId).catch(() => {
         // Non-fatal: student can Regenerate from the debrief panel.
@@ -664,6 +668,7 @@ export function DocumentEditorPage() {
           } catch {
             // Draft query invalidate will still refresh when available.
           }
+          feedbackSinceRef.current = null;
           setIsPollingFeedback(true);
           setFeedbackTakingLonger(false);
           setFeedbackGenerationError(undefined);
@@ -725,7 +730,7 @@ export function DocumentEditorPage() {
       }
 
       try {
-        const status = await fetchFeedbackStatus(apiClient, envId);
+        const status = await fetchFeedbackStatus(apiClient, envId, feedbackSinceRef.current);
         if (cancelled) return;
 
         if (status.status === 'completed') {
@@ -1078,9 +1083,10 @@ export function DocumentEditorPage() {
                 isDocumentReady={isDocumentReady}
                 generationError={feedbackGenerationError}
                 onBeforeRegenerate={saveDraftFromEditor}
-                onFeedbackQueued={() => {
+                onFeedbackQueued={(requestedAt) => {
                   setFeedbackGenerationError(undefined);
                   setFeedbackTakingLonger(false);
+                  feedbackSinceRef.current = requestedAt;
                   setIsPollingFeedback(true);
                 }}
                 onGenerationFailed={() => {
