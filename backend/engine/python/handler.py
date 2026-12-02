@@ -1342,6 +1342,57 @@ def _send_plain_with_cache_telemetry(
         raise
 
 
+def _decode_array_prefix(text: str) -> list[Any]:
+    """Decode the complete elements of a JSON array that may be cut short.
+
+    Walks the array one element at a time and stops at ``]``, at the end of
+    the text, or at the first element that does not decode, returning the
+    elements decoded so far.
+    """
+    decoder = json.JSONDecoder()
+    elements: list[Any] = []
+    idx = 1  # past the opening '['
+    length = len(text)
+    while idx < length:
+        while idx < length and text[idx] in ' \t\r\n,':
+            idx += 1
+        if idx >= length or text[idx] == ']':
+            break
+        try:
+            element, idx = decoder.raw_decode(text, idx)
+        except json.JSONDecodeError:
+            break
+        elements.append(element)
+    return elements
+
+
+def _unique_feedback_items(items: list[Any]) -> list[dict[str, Any]]:
+    """Keep well-formed feedback items, dropping duplicates.
+
+    Non-dicts and items missing ``error_category_id`` or ``question_text``
+    are skipped silently. Items where either field is not a string are
+    skipped with one warning, so one malformed item cannot discard the rest.
+    """
+    validated_items: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str]] = set()
+    malformed = 0
+    for item in items:
+        if not (isinstance(item, dict) and 'error_category_id' in item and 'question_text' in item):
+            continue
+        category_id = item['error_category_id']
+        question_text = item['question_text']
+        if not isinstance(category_id, str) or not isinstance(question_text, str):
+            malformed += 1
+            continue
+        key = (category_id, question_text.strip().lower())
+        if key not in seen_keys:
+            seen_keys.add(key)
+            validated_items.append(item)
+    if malformed:
+        logger.warning(f"Skipped {malformed} feedback items with non-string error_category_id or question_text")
+    return validated_items
+
+
 def parse_feedback_output(model_output: str) -> list[dict[str, Any]]:
     """Parse feedback output from model."""
     try:
@@ -1351,48 +1402,28 @@ def parse_feedback_output(model_output: str) -> list[dict[str, Any]]:
         elif '```' in model_output:
             model_output = model_output.split('```')[1].split('```')[0].strip()
 
-        items = json.loads(model_output)
+        text = model_output.strip()
+        # Skip a prose preamble before the JSON array.
+        if not text.startswith(('[', '{')):
+            first_bracket = text.find('[')
+            if first_bracket >= 0:
+                text = text[first_bracket:]
+
+        try:
+            # raw_decode tolerates trailing prose after the JSON value.
+            items, _ = json.JSONDecoder().raw_decode(text)
+        except json.JSONDecodeError as e:
+            logger.warning(f"Failed to parse feedback JSON (possibly truncated): {str(e)}")
+            if not text.startswith('['):
+                return []
+            # Recover the complete items before the truncation point.
+            validated_items = _unique_feedback_items(_decode_array_prefix(text))
+            logger.info(f"Recovered {len(validated_items)} items from truncated output")
+            return validated_items
+
         if not isinstance(items, list):
             items = [items]
-
-        # Validate, sanitize, and deduplicate items.
-        validated_items = []
-        seen_keys: set[tuple[str, str]] = set()
-        for item in items:
-            if isinstance(item, dict) and 'error_category_id' in item and 'question_text' in item:
-                key = (item['error_category_id'], item['question_text'].strip().lower())
-                if key not in seen_keys:
-                    seen_keys.add(key)
-                    validated_items.append(item)
-
-        return validated_items
-    except json.JSONDecodeError as e:
-        logger.warning(f"Failed to parse feedback JSON (possibly truncated): {str(e)}")
-        # Attempt to recover complete items from a truncated JSON array by finding
-        # the last complete object before the truncation point.
-        try:
-            last_close = model_output.rfind('}')
-            if last_close > 0:
-                recovered = model_output[:last_close + 1]
-                # Close the array if it was truncated mid-element
-                if not recovered.rstrip().endswith(']'):
-                    recovered = recovered + ']'
-                items = json.loads(recovered)
-                if not isinstance(items, list):
-                    return []
-                seen_keys: set[tuple[str, str]] = set()
-                validated_items = []
-                for item in items:
-                    if isinstance(item, dict) and 'error_category_id' in item and 'question_text' in item:
-                        key = (item['error_category_id'], item['question_text'].strip().lower())
-                        if key not in seen_keys:
-                            seen_keys.add(key)
-                            validated_items.append(item)
-                logger.info(f"Recovered {len(validated_items)} items from truncated output")
-                return validated_items
-        except Exception:
-            pass
-        return []
+        return _unique_feedback_items(items)
     except Exception as e:
         logger.error(f"Error parsing feedback output: {str(e)}")
         return []
