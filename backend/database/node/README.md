@@ -1,6 +1,6 @@
 # `@wren/db-node` — Node data-access layer
 
-Parameterized PostgreSQL data access for WREN Writing Coach **Node 22** Lambdas.
+Parameterized PostgreSQL data access for WREN Writing Coach **Node 26** Lambdas.
 Built on the [`postgres`](https://github.com/porsager/postgres) driver. Connects
 to RDS PostgreSQL 16 through **RDS Proxy with TLS enforced**, resolves
 credentials from **Secrets Manager** at runtime, pools connections, and runs

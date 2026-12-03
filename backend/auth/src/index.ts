@@ -1,5 +1,5 @@
 /**
- * `@wren/auth` — Auth_Service for WREN Writing Coach (Node 22).
+ * `@wren/auth` — Auth_Service for WREN Writing Coach (Node 26).
  *
  * Cognito JWT verification (`aws-jwt-verify`) for authentication only, plus
  * app-database identity mapping that resolves roles, Department scopes, and

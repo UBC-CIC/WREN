@@ -50,11 +50,11 @@ graph TB
     end
 
     subgraph Compute["Application Compute (VPC private subnets)"]
-        DOCSVC[Document / Draft Service<br/>Node 22 Lambda]
+        DOCSVC[Document / Draft Service<br/>Node 26 Lambda]
         FBENG[Feedback Engine<br/>Python 3.12 container Lambda]
         DIFF[Diff + Anchor + Progress<br/>Python 3.12 Lambda]
-        ADMINSVC[Admin / Auth / Config / Usage<br/>Node 22 Lambda]
-        AUDIT[Audit / Activity-Log Service<br/>Node 22 Lambda]
+        ADMINSVC[Admin / Auth / Config / Usage<br/>Node 26 Lambda]
+        AUDIT[Audit / Activity-Log Service<br/>Node 26 Lambda]
     end
 
     subgraph AI["Amazon Bedrock"]
@@ -90,11 +90,11 @@ The requirements name eleven logical subsystems. They map onto compute as follow
 
 | Requirements subsystem | Compute home | Runtime | Rationale |
 |---|---|---|---|
-| Document_Service | Document/Draft Lambda | Node 22 | I/O bound: S3 upload, format handling, draft versioning |
+| Document_Service | Document/Draft Lambda | Node 26 | I/O bound: S3 upload, format handling, draft versioning |
 | Anchor_Service, Diff_Engine, Progress_Tracker | Diff/Anchor/Progress Lambda | Python 3.12 | Shared diff data structures; pure-logic core ideal for PBT |
 | Feedback_Engine, Feedback_Presenter (data) | Feedback Engine container Lambda | Python 3.12 | Heavy AI workload; `langchain-aws`, larger deps → container image |
-| Config_Service, Admin_Service, Auth_Service, Usage_Service | Admin/Config Lambda | Node 22 | Transactional Postgres writes; authorization resolution |
-| Audit_Service | Audit Lambda | Node 22 | Append-only activity log + aggregate read models |
+| Config_Service, Admin_Service, Auth_Service, Usage_Service | Admin/Config Lambda | Node 26 | Transactional Postgres writes; authorization resolution |
+| Audit_Service | Audit Lambda | Node 26 | Append-only activity log + aggregate read models |
 | Reference_Service | Grounding in Feedback Engine; no upload path in code today (files are placed in S3 out of band) | — | UTF-8 text files in the reference bucket under `document-types/{documentTypeId}/`, read in full at generation time. No embeddings or vector store — see [Reference grounding (full-text)](#reference-grounding-full-text) |
 
 > Feedback generation latency target is 10s for ~500 words (REQ-NFR-LATENCY-01). Feedback runs as an asynchronous job: the API enqueues generation and the client receives streamed/poll-based status, displaying a loading state (REQ-FB-VIEW-01, REQ-NFR-LATENCY-01). For 100–500 concurrent users (REQ-NFR-SCALE-01), Lambda concurrency scales automatically; a queue (SQS) in front of the Feedback Engine provides graceful degradation (queue/throttle rather than hard-fail) when load exceeds range.
@@ -161,7 +161,7 @@ The application name (REQ-NFR-APPNAME-01) and model identifier (REQ-NFR-MODEL-01
 
 ## Components and Interfaces
 
-### Document / Draft Service (Node 22)
+### Document / Draft Service (Node 26)
 
 Responsible for ingestion, format handling, size limits, and draft versioning (REQ-DOC-SUBMIT-01, REQ-DOC-SIZE-01, REQ-DOC-DRAFT-01).
 
@@ -254,7 +254,7 @@ class FeedbackEngine:
 
 **When to revisit.** If `ReferenceCapApplied` fires regularly for a Document Type, its corpus has outgrown the prompt budget. That is the point where retrieval would earn its keep. Building it would need an embedding table, a Bedrock embedding model with the vector dimension set to that model's output size (Titan Text Embeddings V2 defaults to 1024, not the 1536 the removed scaffold assumed), indexing on upload, query embedding at generation time, and a region check for the embedding model.
 
-### Config Service & Prompt Editor (Node 22)
+### Config Service & Prompt Editor (Node 26)
 
 Department-Admin-facing configuration scoped to administered Departments (REQ-TAXONOMY-01, REQ-CONFIG-CONV-01, REQ-PROMPT-DOCTYPE-01, REQ-PROMPT-EDIT-01, REQ-DOCTYPE-SCOPE-01, REQ-SCOPE-01, REQ-REFMAT-01).
 
@@ -264,7 +264,7 @@ Department-Admin-facing configuration scoped to administered Departments (REQ-TA
 - **Save-time no-ghostwriting validation**: rejects/transforms any prompt content instructing the model to produce replacement prose or justify revisions, with a clear validation error identifying the offending instruction.
 - Multi-Department admins must select an active Document Type before edits apply.
 
-### Admin / Auth / Usage Service (Node 22)
+### Admin / Auth / Usage Service (Node 26)
 
 Department grouping, role matrix, access model, usage limits (Section 6, Section 7, REQ-TOKEN-LIMIT-01).
 
@@ -287,7 +287,7 @@ interface UsageService {
 }
 ```
 
-### Audit / Activity-Log Service (Node 22)
+### Audit / Activity-Log Service (Node 26)
 
 No-surveillance analytics and retention (Section 8).
 

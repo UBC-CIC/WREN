@@ -1,4 +1,4 @@
-# `@wren/auth` — Auth_Service (Node 22)
+# `@wren/auth` — Auth_Service (Node 26)
 
 Cognito JWT verification plus **app-database identity mapping** for the API
 Gateway Lambda authorizer. Implements the decoupling contract of

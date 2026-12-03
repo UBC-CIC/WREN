@@ -2,7 +2,7 @@
   "name": "@wren/document",
   "version": "0.1.0",
   "private": true,
-  "description": "WREN Writing Coach Document_Service / Draft Service (Node 22). Ingestion (.docx/.pdf upload + pasted text), best-effort extraction, and paragraph segmentation that is the substrate for the Diff Engine and Anchor Service (REQ-DOC-SUBMIT-01).",
+  "description": "WREN Writing Coach Document_Service / Draft Service (Node 26). Ingestion (.docx/.pdf upload + pasted text), best-effort extraction, and paragraph segmentation that is the substrate for the Diff Engine and Anchor Service (REQ-DOC-SUBMIT-01).",
   "license": "MIT",
   "main": "src/index.ts",
   "types": "src/index.ts",

@@ -3,7 +3,7 @@
 ## Overview
 
 This plan converts the WREN design (V4) into incremental, code-focused implementation steps on the
-UBC CIC baseline stack (AWS CDK v2 TypeScript; Node 22 + Python 3.12 Lambdas; RDS PostgreSQL 16;
+UBC CIC baseline stack (AWS CDK v2 TypeScript; Node 26 + Python 3.12 Lambdas; RDS PostgreSQL 16;
 DynamoDB; S3; Cognito; Amazon Bedrock via `langchain-aws`; `mammoth` (BSD-2-Clause) for
 `.docx` extraction; LiteParse (Apache-2.0, local/in-Lambda) for PDF extraction; React 19 / Vite /
 Tailwind / shadcn/ui). Reference grounding is full-text, not RAG: there is no embedding or
@@ -130,7 +130,7 @@ Each is tagged `Feature: wren-writing-coach, Property N` and runs ≥100 iterati
     - Add the Department-Admin-scoped Student search (identity fields only; no roles/access/activity beyond administered scope) for Access Grant creation/approval (REQ-USER-ROLE-01.6, REQ-SEC-PII-01.4)
     - _Requirements: 1.1, 2.2, 3.2, 4.1, 4.4, 5.1, 5.2, 23.1, 28.1, 28.4, 29.6, 30.1, 30.6_
 
-- [x] 6. Document and Draft service (Node 22)  〔Track A〕
+- [x] 6. Document and Draft service (Node 26)  〔Track A〕
   - [x] 6.1 Implement ingestion, extraction, and paragraph segmentation  〔Track A · A6〕
     - Accept `.docx`/`.pdf` (reject others with accepted-formats message); `.docx` extraction via **`mammoth`** (BSD-2-Clause, MIT-compatible) and best-effort PDF extraction via **LiteParse** (`run-llama/liteparse`, Apache-2.0, local in-Lambda parsing — no cloud API/per-page cost), both preserving paragraph boundaries, with `.docx`/paste fallback on PDF extraction failure; pasted-text paragraph handling
     - Produce ordered paragraph segments with stable indices (substrate for anchoring/diffing)
@@ -251,7 +251,7 @@ Each is tagged `Feature: wren-writing-coach, Property N` and runs ≥100 iterati
 - [x] 11. Checkpoint - feedback pipeline  〔Track A · after A12〕
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 12. Config Service and prompt editor (Node 22)  〔Track A〕
+- [x] 12. Config Service and prompt editor (Node 26)  〔Track A〕
   - [x] 12.1 Implement Document-Type-scoped taxonomy and convention configuration  〔Track A · A12〕
     - Store error categories as data (not enum) with add/remove/rename where rename preserves Feedback Item linkage by id; store tone/density/priority/type prompt text; `updatedAt` drives carry-forward invalidation; require active-Document-Type selection for Department Admins administering multiple Departments/types
     - _Requirements: 15.1, 15.2, 15.3, 15.5, 24.1, 24.2, 24.3, 25.1, 25.2, 25.3, 27.1, 27.2, 27.3_

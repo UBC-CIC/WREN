@@ -36,7 +36,7 @@ export class DbPasswordSync extends CustomResource {
       functionName: `${props.stackPrefix}-sync-db-passwords`,
       entry: path.join(__dirname, "../../lambda/sync-db-passwords/handler.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 256,
       // Sized to cover the worst-case sequential per-role verification through
       // the proxy: APP_DB_ROLES (7) x VERIFY_MAX_ATTEMPTS (6) x VERIFY_DELAY_MS
@@ -55,7 +55,7 @@ export class DbPasswordSync extends CustomResource {
       bundling: {
         minify: true,
         sourceMap: true,
-        target: "node22",
+        target: "node26",
       },
     });
 

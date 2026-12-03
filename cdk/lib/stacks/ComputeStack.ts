@@ -72,11 +72,11 @@ export interface ComputeStackProps extends StackProps {
  * `${StackPrefix}-Compute` — All service Lambda functions.
  *
  * Maps the design's subsystem→compute assignments:
- *   - Document/Draft Lambda (Node 22): ingestion, extraction, draft versioning
- *   - Authorizer Lambda (Node 22): Cognito JWT verification + app-DB mapping
- *   - Admin/Config/Auth/Usage Lambda (Node 22): transactional Postgres writes
- *   - Audit Lambda (Node 22): activity log + aggregate analytics
- *   - Feedback Orchestrator Lambda (Node 22): enqueues feedback jobs to SQS
+ *   - Document/Draft Lambda (Node 26): ingestion, extraction, draft versioning
+ *   - Authorizer Lambda (Node 26): Cognito JWT verification + app-DB mapping
+ *   - Admin/Config/Auth/Usage Lambda (Node 26): transactional Postgres writes
+ *   - Audit Lambda (Node 26): activity log + aggregate analytics
+ *   - Feedback Orchestrator Lambda (Node 26): enqueues feedback jobs to SQS
  *   - Feedback Engine Lambda (Python 3.12, container): AI workload via Bedrock
  *   - Diff/Anchor/Progress Lambda (Python 3.12): pure-logic diff/resolution
  *
@@ -135,7 +135,7 @@ export class ComputeStack extends Stack {
     const sharedBundling: lambdaNodejs.BundlingOptions = {
       minify: true,
       sourceMap: true,
-      target: "node22",
+      target: "node26",
     };
     // pdf.js / pdf-parse must ship as real node_modules (workers + ESM), not
     // an esbuild bundle — otherwise Lambda cannot load the digital PDF path.
@@ -228,13 +228,13 @@ export class ComputeStack extends Stack {
     };
 
     // -----------------------------------------------------------------------
-    // Lambda Authorizer (Node 22)
+    // Lambda Authorizer (Node 26)
     // -----------------------------------------------------------------------
     this.authorizerFunction = new lambdaNodejs.NodejsFunction(this, "AuthorizerFn", {
       functionName: `${config.stackPrefix}-authorizer`,
       entry: path.join(monorepoRoot, "backend/auth/src/authorizer.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 256,
       // VPC cold start (ENI + Secrets Manager + RDS Proxy + JWKS) can exceed 10s.
       timeout: Duration.seconds(20),
@@ -263,13 +263,13 @@ export class ComputeStack extends Stack {
     });
 
     // -----------------------------------------------------------------------
-    // Document / Draft Service Lambda (Node 22)
+    // Document / Draft Service Lambda (Node 26)
     // -----------------------------------------------------------------------
     this.documentFunction = new lambdaNodejs.NodejsFunction(this, "DocumentFn", {
       functionName: `${config.stackPrefix}-document`,
       entry: path.join(monorepoRoot, "backend/document/src/lambda-handler.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       // Textract OCR needs headroom for multi-page PDF analysis.
       // PDF ingest is async via SQS so API Gateway's ~29s sync cap does not
       // abort large OCR jobs — the worker uses this full timeout.
@@ -340,7 +340,7 @@ export class ComputeStack extends Stack {
     );
 
     // -----------------------------------------------------------------------
-    // Admin / Config / Auth / Usage Service Lambda (Node 22)
+    // Admin / Config / Auth / Usage Service Lambda (Node 26)
     // -----------------------------------------------------------------------
     // The admin prompt-injection scan fails closed without a guardrail id.
     // Catch a literally-empty id at synth; the normal value is an
@@ -356,7 +356,7 @@ export class ComputeStack extends Stack {
       functionName: `${config.stackPrefix}-admin`,
       entry: path.join(monorepoRoot, "backend/admin/src/lambda-handler.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 256,
       timeout: Duration.seconds(30),
       vpc,
@@ -381,7 +381,7 @@ export class ComputeStack extends Stack {
     });
 
     // -----------------------------------------------------------------------
-    // Operator-only sync-cognito-admins Lambda (Node 22)
+    // Operator-only sync-cognito-admins Lambda (Node 26)
     //
     // Grants TechnicalAdmin to Cognito SystemAdmin group members. Isolated from
     // the API-facing Admin Lambda so that function has no unauthenticated
@@ -394,7 +394,7 @@ export class ComputeStack extends Stack {
       description: "Operator-only: grant TechnicalAdmin to Cognito SystemAdmin group members",
       entry: path.join(monorepoRoot, "backend/admin/src/lambda-sync-cognito-admins.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 256,
       timeout: Duration.seconds(60),
       vpc,
@@ -433,13 +433,13 @@ export class ComputeStack extends Stack {
     });
 
     // -----------------------------------------------------------------------
-    // Feedback Orchestrator Lambda (Node 22) — enqueues to SQS, returns job id
+    // Feedback Orchestrator Lambda (Node 26) — enqueues to SQS, returns job id
     // -----------------------------------------------------------------------
     this.feedbackOrchestratorFunction = new lambdaNodejs.NodejsFunction(this, "FeedbackOrchestratorFn", {
       functionName: `${config.stackPrefix}-feedback-orchestrator`,
       entry: path.join(monorepoRoot, "backend/feedback/src/lambda-handler.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 256,
       // Ask WREN invokes Bedrock synchronously on this Lambda.
       timeout: Duration.seconds(60),
@@ -534,14 +534,14 @@ export class ComputeStack extends Stack {
     this.notificationDlq = notificationInfra.dlq;
 
     // -----------------------------------------------------------------------
-    // Notification Service Lambda (Node 22) — processes SQS events, REST API,
+    // Notification Service Lambda (Node 26) — processes SQS events, REST API,
     // and EventBridge scheduled override-expiry scanning.
     // -----------------------------------------------------------------------
     this.notificationFunction = new lambdaNodejs.NodejsFunction(this, "NotificationFn", {
       functionName: `${config.stackPrefix}-notification`,
       entry: path.join(monorepoRoot, "backend/notification/src/lambda-handler.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 256,
       timeout: Duration.seconds(30),
       vpc,
@@ -602,7 +602,7 @@ export class ComputeStack extends Stack {
     notificationInfra.topic.grantPublish(this.adminFunction);
 
     // -----------------------------------------------------------------------
-    // AppSync Lambda authorizer (Node 22)
+    // AppSync Lambda authorizer (Node 26)
     // Same two-step pattern as the REST authorizer: Cognito JWT → DB identity
     // + ownership check. Deployed separately so it can be tuned independently.
     // -----------------------------------------------------------------------
@@ -610,7 +610,7 @@ export class ComputeStack extends Stack {
       functionName: `${config.stackPrefix}-appsync-authorizer`,
       entry: path.join(monorepoRoot, "backend/auth/src/appSyncAuthorizer.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 256,
       timeout: Duration.seconds(20),
       // Guaranteed concurrency FLOOR for realtime auth (authorizer throttling
@@ -745,7 +745,7 @@ export class ComputeStack extends Stack {
     }));
 
     // -----------------------------------------------------------------------
-    // Orphan-upload reconciliation sweep (Node 22, daily EventBridge schedule)
+    // Orphan-upload reconciliation sweep (Node 26, daily EventBridge schedule)
     // -----------------------------------------------------------------------
     // The documents-bucket lifecycle rule only expires objects tagged
     // `orphan-upload=true`. This sweep re-tags presigned uploads older than a
@@ -756,7 +756,7 @@ export class ComputeStack extends Stack {
       functionName: `${config.stackPrefix}-orphan-upload-sweep`,
       entry: path.join(monorepoRoot, "backend/document/src/orphanUploadSweepHandler.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 256,
       timeout: Duration.minutes(10),
       vpc,

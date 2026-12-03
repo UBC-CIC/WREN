@@ -2,9 +2,9 @@
 
 ## Overview
 
-This plan converts the in-app-notifications design into incremental, code-focused steps on top of the existing WREN platform. It touches five areas in dependency order: (1) RDS PostgreSQL schema migrations for `notification_type` and `notification` tables, (2) the Notification Lambda (Node 22 TypeScript) including recipient resolution, deduplication, template rendering, and AppSync publishing, (3) CDK infrastructure additions (SNS topic, SQS queue + DLQ, Lambda, EventBridge rule, AppSync schema extensions), (4) REST API endpoints on the existing API Gateway for inbox operations and catalog management, and (5) React frontend components (NotificationBell, NotificationInbox, NotificationToast, etc.) with AppSync subscription hooks.
+This plan converts the in-app-notifications design into incremental, code-focused steps on top of the existing WREN platform. It touches five areas in dependency order: (1) RDS PostgreSQL schema migrations for `notification_type` and `notification` tables, (2) the Notification Lambda (Node 26 TypeScript) including recipient resolution, deduplication, template rendering, and AppSync publishing, (3) CDK infrastructure additions (SNS topic, SQS queue + DLQ, Lambda, EventBridge rule, AppSync schema extensions), (4) REST API endpoints on the existing API Gateway for inbox operations and catalog management, and (5) React frontend components (NotificationBell, NotificationInbox, NotificationToast, etc.) with AppSync subscription hooks.
 
-Implementation language is TypeScript throughout — Node 22 for backend services and React + TypeScript for the frontend — as specified in the design document.
+Implementation language is TypeScript throughout — Node 26 for backend services and React + TypeScript for the frontend — as specified in the design document.
 
 Property-based tests (one per design property, Properties 1–15) are optional sub-tasks marked `*`, tagged `Feature: in-app-notifications, Property N`, and run ≥100 iterations using fast-check. Unit and integration tests are also optional sub-tasks marked `*`.
 
@@ -193,7 +193,7 @@ Property-based tests (one per design property, Properties 1–15) are optional s
     - _Requirements: 3.1_
 
   - [ ] 7.2 Add Notification Lambda to Compute stack
-    - Create Node 22 Lambda function for notification processing
+    - Create Node 26 Lambda function for notification processing
     - Wire SQS queue as event source
     - Grant IAM permissions: RDS Proxy connect, AppSync mutation invoke, SSM parameter read
     - Configure environment variables: RDS Proxy endpoint, AppSync API URL, SSM parameter paths
@@ -344,7 +344,7 @@ Property-based tests (one per design property, Properties 1–15) are optional s
 - Checkpoints ensure incremental validation at logical boundaries
 - Property tests validate universal correctness properties from the design document (Properties 1–15)
 - Unit tests validate specific scenarios, UI rendering, and edge cases
-- The Notification Lambda and all backend logic use TypeScript (Node 22) with the `postgres` client for RDS access
+- The Notification Lambda and all backend logic use TypeScript (Node 26) with the `postgres` client for RDS access
 - Frontend components follow the existing feature-based directory organization (`/features/notifications/`)
 - AppSync subscription reuse avoids a second WebSocket stack while preserving the proven auth model
 - SSM parameters externalize all configurable thresholds for runtime tuning without redeployment

@@ -154,7 +154,7 @@ export class CognitoStack extends Stack {
       functionName: `${config.stackPrefix}-pre-signup`,
       entry: path.join(monorepoRoot, "backend/auth/src/preSignUp.ts"),
       handler: "handler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 128,
       timeout: Duration.seconds(5),
       projectRoot: monorepoRoot,
@@ -166,7 +166,7 @@ export class CognitoStack extends Stack {
       bundling: {
         minify: true,
         sourceMap: true,
-        target: "node22",
+        target: "node26",
       },
     });
     this.userPool.addTrigger(cognito.UserPoolOperation.PRE_SIGN_UP, preSignUp);

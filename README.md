@@ -83,7 +83,7 @@ See the [User Guide](docs/user-guide.md) for how students and department admins 
 
 ### Backend
 
-- **AWS Lambda** (Node.js 22 and Python 3.12) for serverless compute
+- **AWS Lambda** (Node.js 26 and Python 3.12) for serverless compute
 - **Amazon Bedrock** for LLM inference (default Claude Sonnet 4.6 inference profile)
 - **Amazon Textract** for scanned / digital PDF extraction
 - **Amazon SQS** for async feedback jobs (plus a DLQ)

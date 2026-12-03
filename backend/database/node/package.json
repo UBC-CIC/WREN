@@ -2,7 +2,7 @@
   "name": "@wren/db-node",
   "version": "0.1.0",
   "private": true,
-  "description": "Parameterized PostgreSQL data-access layer for WREN Writing Coach Node 22 Lambdas. Connects to RDS PostgreSQL 16 via RDS Proxy with TLS enforced, resolves credentials from Secrets Manager at runtime, pools connections, and runs forward-only migrations. Packaged as a Lambda layer.",
+  "description": "Parameterized PostgreSQL data-access layer for WREN Writing Coach Node 26 Lambdas. Connects to RDS PostgreSQL 16 via RDS Proxy with TLS enforced, resolves credentials from Secrets Manager at runtime, pools connections, and runs forward-only migrations. Packaged as a Lambda layer.",
   "license": "MIT",
   "main": "src/index.ts",
   "types": "src/index.ts",

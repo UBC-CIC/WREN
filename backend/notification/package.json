@@ -2,7 +2,7 @@
   "name": "@wren/notification",
   "version": "0.1.0",
   "private": true,
-  "description": "WREN Writing Coach Notification_Service (Node 22). In-app notification processing: recipient resolution from the application database, deduplication, template rendering with sanitization, lifecycle state machine, and real-time publishing via AppSync. All notifications are in-app only — no email/SMS (REQ-NOTIF-CHANNEL-01).",
+  "description": "WREN Writing Coach Notification_Service (Node 26). In-app notification processing: recipient resolution from the application database, deduplication, template rendering with sanitization, lifecycle state machine, and real-time publishing via AppSync. All notifications are in-app only — no email/SMS (REQ-NOTIF-CHANNEL-01).",
   "license": "MIT",
   "main": "src/index.ts",
   "types": "src/index.ts",

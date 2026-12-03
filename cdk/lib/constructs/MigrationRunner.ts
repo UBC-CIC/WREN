@@ -43,7 +43,7 @@ export class MigrationRunner extends CustomResource {
       functionName: `${props.stackPrefix}-migrate`,
       entry: path.join(__dirname, '../../lambda/migrations/handler.ts'),
       handler: 'handler',
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       memorySize: 256,
       timeout: Duration.minutes(5),
       vpc: props.vpc,
@@ -57,7 +57,7 @@ export class MigrationRunner extends CustomResource {
       bundling: {
         minify: true,
         sourceMap: true,
-        target: 'node22',
+        target: 'node26',
         commandHooks: {
           beforeBundling(): string[] {
             return [];

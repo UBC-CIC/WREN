@@ -1,6 +1,6 @@
 /**
  * `@wren/notification` — In-app Notification_Service for WREN Writing Coach
- * (Node 22).
+ * (Node 26).
  *
  * Processes notification events from SNS/SQS, resolves recipients from the
  * application database, deduplicates, renders templates with sanitization,

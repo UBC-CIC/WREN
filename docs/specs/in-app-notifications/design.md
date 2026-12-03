@@ -36,7 +36,7 @@ graph TB
 
     subgraph NotifSubsystem["Notification Subsystem"]
         SNS[Internal SNS Topic<br/>notification-events]
-        NOTIFLAMBDA[Notification Lambda<br/>Node 22]
+        NOTIFLAMBDA[Notification Lambda<br/>Node 26]
         APPSYNC[AppSync GraphQL API<br/>existing + notification subscription]
     end
 
@@ -108,7 +108,7 @@ New resources added to the existing CDK stack structure:
 |---|---|---|
 | `${StackPrefix}-notification-events` SNS topic | Compute | Internal event bus for notification triggers |
 | `${StackPrefix}-notification-queue` SQS queue + DLQ | Compute | Durable delivery from SNS to Notification Lambda (retry/backoff) |
-| Notification Lambda (Node 22) | Compute | Recipient resolution, dedup, persist, AppSync publish |
+| Notification Lambda (Node 26) | Compute | Recipient resolution, dedup, persist, AppSync publish |
 | EventBridge scheduled rule | Compute | Override-expiry checker (runs every 15 min) |
 | AppSync schema additions (Mutation + Subscription) | Compute (existing AppSyncRealtimeConstruct) | `publishNotification`, `publishNotificationStateChange`, `onNotification`, `onNotificationStateChange` |
 | AppSync authorizer update | Compute (existing) | Broadened to authorize all roles for notification subscriptions |
@@ -120,7 +120,7 @@ The Notification Lambda receives messages from the SQS queue subscribed to the S
 
 ## Components and Interfaces
 
-### Notification Lambda (Node 22)
+### Notification Lambda (Node 26)
 
 The central component. Handles:
 1. **Event ingestion** — Receives structured `NotificationEvent` from SQS (SNS subscription).
@@ -687,7 +687,7 @@ PBT **is** appropriate here because the Notification_Service has substantial pur
 - Content sanitization (injection-resistance over arbitrary input)
 - Pagination/filtering (set operations with ordering invariants)
 
-**Tooling**: **fast-check** with Jest/ts-jest (the Notification Lambda is Node 22 TypeScript, consistent with the existing admin/auth services).
+**Tooling**: **fast-check** with Jest/ts-jest (the Notification Lambda is Node 26 TypeScript, consistent with the existing admin/auth services).
 
 **Configuration**:
 - Each property test runs a **minimum of 100 iterations**.

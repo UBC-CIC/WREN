@@ -1,5 +1,5 @@
 /**
- * `@wren/admin` — Admin_Service for WREN Writing Coach (Node 22).
+ * `@wren/admin` — Admin_Service for WREN Writing Coach (Node 26).
  *
  * Department groupings (Requirement 28), the configurable, self-selectable
  * Document Type catalog (Requirement 30.1 / product decision 2), and

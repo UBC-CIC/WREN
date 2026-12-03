@@ -1,5 +1,5 @@
 /**
- * `@wren/document` — Document_Service / Draft Service (Node 22).
+ * `@wren/document` — Document_Service / Draft Service (Node 26).
  *
  * Ingestion (.docx/.pdf upload + pasted text), best-effort extraction, and the
  * pure paragraph-segmentation core that is the substrate for the Diff Engine

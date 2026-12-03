@@ -12,7 +12,7 @@ This is an additive feature layered onto the existing `wren-writing-coach` syste
 - Extensions to the existing `.docx` import/export mapper (`docxContentMapper.ts`) for footnote round-tripping.
 - One additive-only SQL migration.
 
-No new Lambda, no new stack, no new capability, no new database table. This keeps the feature inside the existing Document/Draft Service (Node 22), Admin/Config Service (Node 22), and Feedback Engine (Python 3.12) compute boundaries described in the platform design.
+No new Lambda, no new stack, no new capability, no new database table. This keeps the feature inside the existing Document/Draft Service (Node 26), Admin/Config Service (Node 26), and Feedback Engine (Python 3.12) compute boundaries described in the platform design.
 
 ### Design Goals
 
@@ -46,11 +46,11 @@ graph TB
         EXTRACT[extractFootnotes]
     end
 
-    subgraph DocSvc["Document / Draft Service (Node 22)"]
+    subgraph DocSvc["Document / Draft Service (Node 26)"]
         DRAFTREPO[draftRepository.ts<br/>unchanged — content is opaque JSONB]
     end
 
-    subgraph AdminSvc["Admin / Config Service (Node 22)"]
+    subgraph AdminSvc["Admin / Config Service (Node 26)"]
         DTCS[documentTypeConfigService.ts<br/>+ citationConfig field]
     end
 

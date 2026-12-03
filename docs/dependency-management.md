@@ -6,7 +6,7 @@ This document explains how Node.js and Python dependencies are declared, pinned,
 
 | Workload | Language | How dependencies are installed |
 | --- | --- | --- |
-| Shared types, auth, admin, document, feedback, notification | Node 22 | npm workspaces + root `package-lock.json`; CDK esbuild bundles Lambdas |
+| Shared types, auth, admin, document, feedback, notification | Node 26 | npm workspaces + root `package-lock.json`; CDK esbuild bundles Lambdas |
 | Frontend (React web app) | Node (Vite) | `frontend/package.json` + `frontend/package-lock.json` |
 | CDK app | Node | `cdk/package.json` + `cdk/package-lock.json` |
 | Feedback Engine | Python 3.12 (Lambda container image) | `pip install` in `backend/engine/python/Dockerfile` from a uv-compiled lockfile |
@@ -67,7 +67,7 @@ Workspace packages depend on each other with `"@wren/types": "*"` (and similar).
 
 Node Lambdas are `NodejsFunction`s. esbuild runs with `projectRoot` = monorepo root and `depsLockFilePath` = root `package-lock.json`, so `@wren/*` resolves through workspace links.
 
-By default esbuild minifies, emits source maps, targets `node22`, and bundles dependencies into the artifact rather than into Lambda layers. The Document Lambda is the exception: `pdfjs-dist` and `pdf-parse` are listed in `nodeModules` so they ship as real `node_modules` (they rely on worker files / ESM and break when bundled into a single file).
+By default esbuild minifies, emits source maps, targets `node26`, and bundles dependencies into the artifact rather than into Lambda layers. The Document Lambda is the exception: `pdfjs-dist` and `pdf-parse` are listed in `nodeModules` so they ship as real `node_modules` (they rely on worker files / ESM and break when bundled into a single file).
 
 If a new npm package must stay unbundled (native addons, worker files), add it to that `nodeModules` array in `cdk/lib/stacks/ComputeStack.ts`.
 

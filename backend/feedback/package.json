@@ -2,7 +2,7 @@
   "name": "@wren/feedback",
   "version": "0.1.0",
   "private": true,
-  "description": "WREN Feedback Service — feedback generation orchestration (Node 22).",
+  "description": "WREN Feedback Service — feedback generation orchestration (Node 26).",
   "license": "MIT",
   "main": "src/index.ts",
   "type": "module",

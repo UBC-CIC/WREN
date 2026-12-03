@@ -722,7 +722,7 @@ exports[`DatabaseStack matches the synthesized template snapshot 1`] = `
             "Arn",
           ],
         },
-        "Runtime": "nodejs22.x",
+        "Runtime": "nodejs26.x",
         "Timeout": 480,
         "VpcConfig": {
           "SecurityGroupIds": [
@@ -1107,7 +1107,7 @@ exports[`DatabaseStack matches the synthesized template snapshot 1`] = `
             "Arn",
           ],
         },
-        "Runtime": "nodejs22.x",
+        "Runtime": "nodejs26.x",
         "Timeout": 300,
         "VpcConfig": {
           "SecurityGroupIds": [
