@@ -70,7 +70,7 @@ export type DepartmentVisibilityState = z.infer<typeof departmentVisibilityState
 
 /**
  * A Department is a GROUPING of Document Types, the DepartmentAdmins who
- * maintain them, department-wide Reference Material, and business Topics —
+ * maintain them, and business Topics —
  * never a data-isolation boundary and never an owner of Users (Requirement 28.1
  * / 28.2). Departments are created implicitly via DepartmentAdmin appointment.
  */
@@ -246,9 +246,8 @@ export type UpdateContentTypeInput = z.infer<typeof updateContentTypeInputSchema
  * A business Topic used to organize Users' work, scoped to exactly ONE
  * administered Department (REQ-TOPIC-01 / Requirement 35.1, 35.2). A Topic is
  * purely a business-layer label — it is NOT a data-isolation boundary
- * (REQ-ORG-GROUPING-01) and it NEVER drives error taxonomy, Reference Material
- * selection, or feedback generation (Requirement 35.3); those remain Document
- * Type concerns. A Topic is distinct from a Document's per-document "Writing
+ * (REQ-ORG-GROUPING-01) and it NEVER drives error taxonomy or feedback
+ * generation (Requirement 35.3); those remain Document Type concerns. A Topic is distinct from a Document's per-document "Writing
  * Topic" Custom Metadata Field value — the catalog entry here and the free-form
  * value stored on a Document are independent (Requirement 35.4); deleting a
  * Topic never alters a Document's stored value.
@@ -532,7 +531,6 @@ export const feedbackItemSchema = z
       })
       .optional(),
     currentAnchorId: idSchema.optional(),
-    citationReferenceId: idSchema.optional(),
     sourceDraftId: idSchema,
     createdAt: isoDateTimeSchema,
   })
@@ -1085,71 +1083,6 @@ export const promptGuardrailViolationSchema = z
   })
   .strict();
 export type PromptGuardrailViolation = z.infer<typeof promptGuardrailViolationSchema>;
-
-/* -------------------------------------------------------------------------- */
-/* ReferenceMaterial (Requirement 20, 22, 26 — two-tier store; Task 12.5)      */
-/* -------------------------------------------------------------------------- */
-
-/** The scope tier of a Reference Material entry — mirrors `wren_engine.reference_store.ReferenceTier`. */
-export const referenceMaterialTierSchema = z.enum(['department', 'type']);
-export type ReferenceMaterialTier = z.infer<typeof referenceMaterialTierSchema>;
-
-/** How a Reference Material's content was supplied. */
-export const referenceMaterialContentKindSchema = z.enum(['file', 'text', 'html']);
-export type ReferenceMaterialContentKind = z.infer<
-  typeof referenceMaterialContentKindSchema
->;
-
-/**
- * A Reference Material entry: Department-wide (tier 1) or Document-Type-scoped
- * (tier 2), managed by a DepartmentAdmin who administers the owning
- * Department (REQ-REFMAT-MGMT-01 / Requirement 26). Reference grounding is
- * full-text, not RAG, so there is no embedding linkage.
- */
-export const referenceMaterialSchema = z
-  .object({
-    id: idSchema,
-    tier: referenceMaterialTierSchema,
-    departmentId: idSchema,
-    /** Required when `tier === 'type'`; absent for department-wide (tier 1). */
-    documentTypeId: idSchema.nullable(),
-    title: z.string().min(1),
-    section: z.string().nullable(),
-    contentKind: referenceMaterialContentKindSchema,
-    /** Present when `contentKind === 'file'`. */
-    s3Key: z.string().nullable(),
-    /** Present when `contentKind` is `'text'` or `'html'`. */
-    inlineContent: z.string().nullable(),
-  })
-  .strict()
-  .refine(
-    (value) => (value.tier === 'type' ? value.documentTypeId !== null : true),
-    { message: 'documentTypeId is required when tier is "type"', path: ['documentTypeId'] },
-  );
-export type ReferenceMaterial = z.infer<typeof referenceMaterialSchema>;
-
-/**
- * Input to create a Reference Material entry. Exactly one content source
- * (`s3Key` for `file`, `inlineContent` for `text`/`html`) is expected to
- * accompany the matching `contentKind`; the service layer validates that
- * pairing and performs no partial persistence on a mismatch (Requirement
- * 26.4, 26.5).
- */
-export const createReferenceMaterialInputSchema = z
-  .object({
-    tier: referenceMaterialTierSchema,
-    departmentId: idSchema,
-    documentTypeId: idSchema.nullable().optional(),
-    title: z.string().min(1),
-    section: z.string().nullable().optional(),
-    contentKind: referenceMaterialContentKindSchema,
-    s3Key: z.string().nullable().optional(),
-    inlineContent: z.string().nullable().optional(),
-  })
-  .strict();
-export type CreateReferenceMaterialInput = z.infer<
-  typeof createReferenceMaterialInputSchema
->;
 
 /* -------------------------------------------------------------------------- */
 /* UsageLimit / UsageCounter (Requirement 31, 54 — REQ-USAGE-LIMITS-01,        */

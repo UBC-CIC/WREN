@@ -36,7 +36,6 @@ import type {
   CreateDepartmentVisibilityGrantInput,
   CreateErrorCategoryInput,
   CreateOverrideInput,
-  CreateReferenceMaterialInput,
   CreateUsageLimitInput,
   CustomMetadataField,
   Department,
@@ -57,7 +56,6 @@ import type {
   Override,
   OverrideBounds,
   PromptGuardrailViolation,
-  ReferenceMaterial,
   RevokeRoleInput,
   Segment,
   Topic,
@@ -155,10 +153,6 @@ type _GuardUpdateDocumentTypeConfigInput = Expect<
 type _GuardPromptGuardrailViolation = Expect<
   LacksReplacementProse<PromptGuardrailViolation>
 >;
-type _GuardReferenceMaterial = Expect<LacksReplacementProse<ReferenceMaterial>>;
-type _GuardCreateReferenceMaterialInput = Expect<
-  LacksReplacementProse<CreateReferenceMaterialInput>
->;
 type _GuardUsageLimit = Expect<LacksReplacementProse<UsageLimit>>;
 type _GuardCreateUsageLimitInput = Expect<LacksReplacementProse<CreateUsageLimitInput>>;
 type _GuardUpdateUsageLimitInput = Expect<LacksReplacementProse<UpdateUsageLimitInput>>;
@@ -216,8 +210,6 @@ export type NoGhostwritingGuards = [
   _GuardDocumentTypeConfig,
   _GuardUpdateDocumentTypeConfigInput,
   _GuardPromptGuardrailViolation,
-  _GuardReferenceMaterial,
-  _GuardCreateReferenceMaterialInput,
   _GuardUsageLimit,
   _GuardCreateUsageLimitInput,
   _GuardUpdateUsageLimitInput,
