@@ -168,7 +168,6 @@ function toFeedbackItemDto(
       : {}),
     ...(row.positive_note ? { positiveNote: row.positive_note } : {}),
     ...(row.current_anchor_id ? { currentAnchorId: row.current_anchor_id } : {}),
-    ...(row.citation_reference_id ? { citationReferenceId: row.citation_reference_id } : {}),
     sourceDraftId: row.source_draft_id,
     createdAt: toIsoDateTime(row.created_at),
   };
@@ -308,7 +307,7 @@ async function handleGetFeedback(event: any): Promise<APIGatewayProxyResult> {
 
   const feedbackQuery = `
     SELECT id, document_id, error_category_id, kind, question_text, quoted_text,
-           positive_note, current_anchor_id, citation_reference_id, source_draft_id, created_at
+           positive_note, current_anchor_id, source_draft_id, created_at
     FROM feedback_item
     WHERE document_id = $1${targetDraftId ? ` AND source_draft_id = $2` : ''}
     ORDER BY created_at DESC

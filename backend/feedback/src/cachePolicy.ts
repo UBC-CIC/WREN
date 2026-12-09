@@ -124,8 +124,7 @@ export type ApprovedContentClass =
   | 'universal_system'
   | 'department_context'
   | 'document_type_config'
-  | 'taxonomy'
-  | 'approved_reference';
+  | 'taxonomy';
 
 /** Prohibited content classes that must NEVER carry a cache checkpoint (plan §10). */
 export type ProhibitedContentClass =
@@ -143,7 +142,6 @@ const APPROVED_CONTENT_CLASSES: ReadonlySet<ApprovedContentClass> = new Set([
   'department_context',
   'document_type_config',
   'taxonomy',
-  'approved_reference',
 ]);
 
 const PROHIBITED_CONTENT_CLASSES: ReadonlySet<ProhibitedContentClass> = new Set([

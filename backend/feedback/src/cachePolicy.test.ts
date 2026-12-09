@@ -70,7 +70,6 @@ describe('mayContentClassBeCached', () => {
     'department_context',
     'document_type_config',
     'taxonomy',
-    'approved_reference',
   ];
   const prohibited = [
     'student_draft',
