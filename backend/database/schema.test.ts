@@ -46,7 +46,6 @@ const REQUIRED_TABLES = [
   'anchor',
   'feedback_item',
   'resolution_status_history',
-  'reference_material',
   'usage_limit',
   'usage_counter',
   'override',
