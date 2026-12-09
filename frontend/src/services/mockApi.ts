@@ -718,42 +718,6 @@ const savedLegalMemoPromptConfig = {
   updatedAt: '2024-01-03T00:00:00.000Z',
 };
 
-/** `wt-legal-memo` domain-scoped reference materials (tier 2). */
-const legalMemoReferenceMaterials = [
-  {
-    id: 'ref-mcgill',
-    writingTypeId: 'wt-legal-memo',
-    title: 'McGill Citation Guide (excerpt)',
-    inputType: 'file',
-    preview: 'mcgill-guide.pdf',
-    createdAt: '2024-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'ref-holding',
-    writingTypeId: 'wt-legal-memo',
-    title: 'How to state a holding',
-    inputType: 'pasted-text',
-    preview: 'A holding should be stated as a single, complete sentence…',
-    createdAt: '2024-01-01T00:00:00.000Z',
-  },
-];
-
-/** Adding a reference returns the created entry (no partial persistence). */
-const addedLegalMemoReference = {
-  id: 'ref-new',
-  writingTypeId: 'wt-legal-memo',
-  title: 'Plain-language drafting notes',
-  inputType: 'rich-html',
-  preview: 'Prefer active voice; keep sentences under 25 words…',
-  createdAt: '2024-01-04T00:00:00.000Z',
-};
-
-/** Removing `ref-mcgill` returns the remaining domain-scoped materials. */
-const legalMemoReferenceMaterialsAfterRemoval =
-  legalMemoReferenceMaterials.filter(
-    (reference) => reference.id !== 'ref-mcgill',
-  );
-
 /**
  * `wt-legal-memo` all-users aggregate analytics (Requirement 40.1). Every field
  * is an all-users total — there are deliberately NO per-user rows, names, or
@@ -811,12 +775,6 @@ const fieldExpertMockRoutes: MockRoutes = {
   'GET /writing-types/wt-legal-memo/prompt-config': legalMemoPromptConfig,
   'PUT /writing-types/wt-legal-memo/prompt-config/domain-prompt':
     savedLegalMemoPromptConfig,
-  'GET /writing-types/wt-legal-memo/reference-materials':
-    legalMemoReferenceMaterials,
-  'POST /writing-types/wt-legal-memo/reference-materials':
-    addedLegalMemoReference,
-  'DELETE /writing-types/wt-legal-memo/reference-materials/ref-mcgill':
-    legalMemoReferenceMaterialsAfterRemoval,
   'GET /writing-types/wt-legal-memo/aggregate-analytics':
     legalMemoAggregateAnalytics,
 
@@ -824,7 +782,6 @@ const fieldExpertMockRoutes: MockRoutes = {
   'GET /writing-types/wt-contract-clause/taxonomy': [],
   'GET /writing-types/wt-contract-clause/prompt-config':
     contractClausePromptConfig,
-  'GET /writing-types/wt-contract-clause/reference-materials': [],
   'GET /writing-types/wt-contract-clause/aggregate-analytics':
     contractClauseAggregateAnalytics,
 };

@@ -36,16 +36,6 @@ export {
   requestFeedbackGeneration,
 } from './useFeedbackIntegration';
 
-// Reference material hooks (Task 5)
-export {
-  useListDepartmentReferenceMaterial,
-  useCreateDepartmentReferenceMaterial,
-  useDeleteDepartmentReferenceMaterial,
-  useListDocumentTypeReferenceMaterial,
-  useCreateDocumentTypeReferenceMaterial,
-  useDeleteDocumentTypeReferenceMaterial,
-} from './useReferenceMaterial';
-
 // Admin services hooks (Task 7)
 export {
   useCreateDocumentType,

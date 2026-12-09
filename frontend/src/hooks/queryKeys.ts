@@ -100,10 +100,6 @@ export const queryKeys = {
   fieldExpertPromptConfig: (writingTypeId: string) =>
     [ns, 'field-expert', writingTypeId, 'prompt-config'] as const,
 
-  /** A Writing Type's domain-scoped reference materials (task 19.2; Requirement 26), scoped per type. */
-  fieldExpertReferenceMaterials: (writingTypeId: string) =>
-    [ns, 'field-expert', writingTypeId, 'reference-materials'] as const,
-
   /** A Writing Type's all-users aggregate analytics (task 19.2; Requirement 40.1), scoped per type. */
   fieldExpertAggregateAnalytics: (writingTypeId: string) =>
     [ns, 'field-expert', writingTypeId, 'aggregate-analytics'] as const,
@@ -144,14 +140,6 @@ export const queryKeys = {
   /** Per-section not-applicable vote aggregates for a specific document type. */
   sectionApplicabilityAnalytics: (documentTypeId: string) =>
     [ns, 'department-admin', 'section-applicability-analytics', documentTypeId] as const,
-
-  /** Department-wide (tier 1) reference materials. */
-  departmentReferenceMaterial: (departmentId: string) =>
-    [ns, 'departments', departmentId, 'reference-material'] as const,
-
-  /** Document-type-scoped (tier 2) reference materials. */
-  documentTypeReferenceMaterial: (departmentId: string, documentTypeId: string) =>
-    [ns, 'departments', departmentId, 'document-types', documentTypeId, 'reference-material'] as const,
 
   // ---- System Admin Flow (Task 1.3) ----
 

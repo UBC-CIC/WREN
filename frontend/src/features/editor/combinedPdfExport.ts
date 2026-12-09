@@ -116,13 +116,9 @@ function renderImprovementItem(item: FeedbackItem): string {
         <blockquote style="margin:4px 0 0;padding:4px 0 4px 10px;border-left:2px solid #d4a017;font-style:italic;color:#444;">“${escapeHtml(item.quotedText)}”</blockquote>
       </div>`
     : '';
-  const citation = item.citationReferenceId
-    ? `<div style="margin-top:6px;font-size:9px;font-style:italic;color:#888;">Source informed by reference material</div>`
-    : '';
   return `<li style="margin:0 0 12px;list-style:none;">
     <p style="margin:0;font-weight:600;">${escapeHtml(item.questionText)}</p>
     ${quote}
-    ${citation}
   </li>`;
 }
 

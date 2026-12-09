@@ -6,7 +6,7 @@
  * separate concern — same span of work, different rendering surface, kept
  * apart to avoid file collisions between the two parallel B2 tasks).
  *
- * Renders only `{questionText, errorCategoryId, citationReferenceId?}` — there
+ * Renders only `{questionText, errorCategoryId}` — there
  * is no field in `FeedbackItem` (`@wren/types`) for replacement prose, and this
  * component never renders any button that would apply/insert/accept AI text
  * into the writer's draft (REQ-CORE-NOGHOST-01 / frontend steering §3, §11).
@@ -44,11 +44,6 @@ export function FeedbackItemsList({
           </span>
           {/* Socratic question / error-type flag only — never replacement prose. */}
           <p className="text-body text-text-primary">{item.questionText}</p>
-          {item.citationReferenceId && (
-            <p className="mt-xs text-caption text-text-muted">
-              Source: {item.citationReferenceId}
-            </p>
-          )}
         </li>
       ))}
     </ul>

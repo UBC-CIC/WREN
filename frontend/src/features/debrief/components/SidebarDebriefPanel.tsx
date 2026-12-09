@@ -16,7 +16,6 @@ import { ApiError } from '@/services/apiClient';
 import { useDocuments, useOrganizations, useWritingTypes } from '@/features/dashboard/useDashboard';
 
 import { FeedbackHelpfulnessPrompt } from './FeedbackHelpfulnessPrompt';
-import { CitationDisplay } from './CitationDisplay';
 import { SectionApplicabilityToggle } from './SectionApplicabilityToggle';
 
 import { isUsableDraftId } from '../debriefApi';
@@ -905,7 +904,6 @@ export function SidebarDebriefPanel({
                                     )}
                                   </div>
                                 )}
-                                <CitationDisplay citationReferenceId={item.citationReferenceId} />
                               </li>
                             ))}
                           </ul>

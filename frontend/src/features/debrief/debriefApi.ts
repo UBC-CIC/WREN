@@ -64,7 +64,6 @@ const feedbackResponseSchema = z.object({
       endOffset: z.number(),
     }).nullable().optional(),
     currentAnchorId: z.string().nullable().optional(),
-    citationReferenceId: z.string().nullable().optional(),
     sourceDraftId: z.string().nullable().optional(),
     createdAt: z.string().nullable().optional(),
   }).passthrough()),
