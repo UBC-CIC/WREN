@@ -138,7 +138,6 @@ interface FeedbackItemRow {
   readonly kind: string;
   readonly question_text: string;
   readonly current_anchor_id: string | null;
-  readonly citation_reference_id: string | null;
   readonly source_draft_id: string;
   readonly created_at: string | Date;
 }
@@ -148,7 +147,7 @@ const DRAFT_COLUMNS =
 
 const FEEDBACK_ITEM_COLUMNS =
   'id, document_id, error_category_id, kind, question_text, ' +
-  'current_anchor_id, citation_reference_id, source_draft_id, created_at';
+  'current_anchor_id, source_draft_id, created_at';
 
 /** timestamptz comes back as a JS `Date` (or ISO string); normalize to ISO. */
 function toIso(value: string | Date): string {
@@ -218,9 +217,6 @@ function toFeedbackItem(row: FeedbackItemRow): FeedbackItem {
     questionText: row.question_text,
     // DB NULL → omit the optional field entirely (strict schema).
     ...(row.current_anchor_id !== null ? { currentAnchorId: row.current_anchor_id } : {}),
-    ...(row.citation_reference_id !== null
-      ? { citationReferenceId: row.citation_reference_id }
-      : {}),
     sourceDraftId: row.source_draft_id,
     createdAt: toIso(row.created_at),
   });
