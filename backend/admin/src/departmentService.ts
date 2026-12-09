@@ -2,7 +2,7 @@
  * Department management (REQ-ORG-GROUPING-01 / Requirement 28).
  *
  * A Department is a GROUPING of Document Types, the DepartmentAdmins who
- * maintain them, department-wide Reference Material, and business Topics. It
+ * maintain them, and business Topics. It
  * owns NO Users — the `department` table carries no user foreign key and this
  * service never associates a User with a Department as ownership (Requirement
  * 28.1 / 28.2). It is never a data-isolation boundary.

@@ -76,18 +76,6 @@ interface DocumentTypeConfigRow {
   updated_at: Date;
 }
 
-interface ReferenceMaterialRow {
-  id: string;
-  tier: 'department' | 'type';
-  department_id: string;
-  document_type_id: string | null;
-  title: string;
-  section: string | null;
-  content_kind: 'file' | 'text' | 'html';
-  s3_key: string | null;
-  inline_content: string | null;
-}
-
 interface UsageLimitRow {
   id: string;
   scope_kind: 'platform' | 'documentType';
@@ -311,7 +299,6 @@ export class FakeDb implements QueryExecutor {
   public readonly departmentVisibilityGrants = new Map<string, DepartmentVisibilityGrantRow>();
   public readonly errorCategories = new Map<string, ErrorCategoryRow>();
   public readonly documentTypeConfigs = new Map<string, DocumentTypeConfigRow>();
-  public readonly referenceMaterials = new Map<string, ReferenceMaterialRow>();
   public readonly usageLimits = new Map<string, UsageLimitRow>();
   public readonly usageCounters: UsageCounterRow[] = [];
   public readonly overrides = new Map<string, OverrideRow>();
@@ -568,25 +555,6 @@ export class FakeDb implements QueryExecutor {
       updated_at: row.updated_at ?? new Date(),
     };
     this.documentTypeConfigs.set(full.document_type_id, full);
-    return full;
-  }
-
-  /** Seed a Reference Material row directly (bypasses authorization) for test setup. */
-  public seedReferenceMaterial(
-    row: Partial<ReferenceMaterialRow> & { id: string; department_id: string },
-  ): ReferenceMaterialRow {
-    const full: ReferenceMaterialRow = {
-      id: row.id,
-      tier: row.tier ?? 'department',
-      department_id: row.department_id,
-      document_type_id: row.document_type_id ?? null,
-      title: row.title ?? 'Seed Material',
-      section: row.section ?? null,
-      content_kind: row.content_kind ?? 'text',
-      s3_key: row.s3_key ?? null,
-      inline_content: row.inline_content ?? 'Seed content',
-    };
-    this.referenceMaterials.set(full.id, full);
     return full;
   }
 
@@ -1570,67 +1538,6 @@ export class FakeDb implements QueryExecutor {
       };
       this.documentTypeConfigs.set(documentTypeId, row);
       return [{ ...row }] as unknown as Row[];
-    }
-
-    /* ---------------------------- reference_material --------------------------- */
-
-    if (
-      sql.startsWith(
-        'INSERT INTO reference_material (tier, department_id, document_type_id, title, section, content_kind, s3_key, inline_content)',
-      )
-    ) {
-      this.mutationCount += 1;
-      const row: ReferenceMaterialRow = {
-        id: this.nextId('refmat'),
-        tier: params[0] as 'department' | 'type',
-        department_id: params[1] as string,
-        document_type_id: (params[2] as string | null) ?? null,
-        title: params[3] as string,
-        section: (params[4] as string | null) ?? null,
-        content_kind: params[5] as 'file' | 'text' | 'html',
-        s3_key: (params[6] as string | null) ?? null,
-        inline_content: (params[7] as string | null) ?? null,
-      };
-      this.referenceMaterials.set(row.id, row);
-      return [row] as unknown as Row[];
-    }
-
-    if (
-      sql.startsWith(
-        'SELECT id, tier, department_id, document_type_id, title, section, content_kind, s3_key, inline_content FROM reference_material WHERE id = $1',
-      )
-    ) {
-      const row = this.referenceMaterials.get(params[0] as string);
-      return (row ? [{ ...row }] : []) as unknown as Row[];
-    }
-
-    if (
-      sql.includes(
-        "FROM reference_material WHERE tier = 'department' AND department_id = $1",
-      )
-    ) {
-      const rows = [...this.referenceMaterials.values()]
-        .filter((r) => r.tier === 'department' && r.department_id === (params[0] as string))
-        .map((r) => ({ ...r }))
-        .sort((a, b) => a.title.localeCompare(b.title));
-      return rows as unknown as Row[];
-    }
-
-    if (
-      sql.includes("FROM reference_material WHERE tier = 'type' AND document_type_id = $1")
-    ) {
-      const rows = [...this.referenceMaterials.values()]
-        .filter((r) => r.tier === 'type' && r.document_type_id === (params[0] as string))
-        .map((r) => ({ ...r }))
-        .sort((a, b) => a.title.localeCompare(b.title));
-      return rows as unknown as Row[];
-    }
-
-    if (sql.startsWith('DELETE FROM reference_material WHERE id = $1')) {
-      const id = params[0] as string;
-      const existed = this.referenceMaterials.delete(id);
-      if (existed) this.mutationCount += 1;
-      return (existed ? [{ id }] : []) as unknown as Row[];
     }
 
     /* ------------------------------- usage_limit ------------------------------- */

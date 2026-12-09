@@ -4,8 +4,8 @@
  *
  * A Topic is purely a business-layer label used to organize Users' work — it
  * is NOT a data-isolation boundary (REQ-ORG-GROUPING-01, Requirement 35.2) and
- * it NEVER drives error taxonomy, Reference Material selection, or feedback
- * generation (Requirement 35.3); those remain Document Type concerns.
+ * it NEVER drives error taxonomy or feedback generation (Requirement 35.3);
+ * those remain Document Type concerns.
  *
  * A Topic is distinct from a Document's per-document "Writing Topic" Custom
  * Metadata Field value (Requirement 35.4): the catalog entry here and the

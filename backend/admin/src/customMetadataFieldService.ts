@@ -18,8 +18,8 @@
  * documented scope.
  *
  * TechnicalAdmin may use this same capability for explicit platform catalog
- * bootstrap. This does not extend to Topic, Access Grant, Department, or
- * Reference Material operations, which retain their dedicated scoped gates.
+ * bootstrap. This does not extend to Topic, Access Grant, or Department
+ * operations, which retain their dedicated scoped gates.
  *
  * Every mutation re-checks the capability BEFORE touching the database and
  * denies with no mutation when disallowed (Requirements 36.2, 36.3). All
