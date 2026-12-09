@@ -23,6 +23,7 @@ import { isTipTapDoc, tipTapContentToSegments } from '@wren/types';
 
 import { resolveBedrockModelId } from './bedrockModelId.js';
 import { emitTelemetry, parseInvocationUsage } from './bedrockTelemetry.js';
+import { extractReplyText, thinkingFieldFor } from './bedrockThinking.js';
 import {
   isCacheValidationError,
   resolveCacheDecision,
@@ -843,11 +844,13 @@ export async function generateAskWrenReply(input: {
   });
 
   // Build the plain (uncached) body — identical bytes to today. `system` stays a
-  // string and `messages` never carry a cache marker.
+  // string and `messages` never carry a cache marker. Claude 5+ models get a
+  // per-model `thinking` field that turns adaptive thinking off (none for 4.x).
   const plainBody = {
     anthropic_version: 'bedrock-2023-05-31',
     max_tokens: 512,
     temperature: 0.4,
+    ...thinkingFieldFor(modelId),
     system: systemString,
     messages,
   };
@@ -959,8 +962,9 @@ export async function generateAskWrenReply(input: {
     },
   );
 
-  const text =
-    typeof raw?.content?.[0]?.text === 'string' ? raw.content[0].text : '';
+  // First `text` block, not `content[0]`: Claude 5+ responses can lead with a
+  // `thinking` block.
+  const text = extractReplyText(raw) ?? '';
   return assertSocraticReply(text);
 }
 

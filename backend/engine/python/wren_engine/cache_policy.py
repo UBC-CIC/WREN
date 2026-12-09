@@ -100,12 +100,27 @@ def normalize_model_key(model_id: str) -> str:
 
 
 # Capability registry keyed by NORMALIZED model family/version (plan §7/§15).
-# Seeded for Claude Sonnet 4.6. Unknown/non-Anthropic keys are absent =>
+# Seeded for Claude Sonnet 4.6; Claude Haiku 5.5 and Sonnet 5.5 values come from
+# their Bedrock model cards. Unknown/non-Anthropic keys are absent =>
 # ``lookup_model_capability`` returns None => treated as uncached.
 _CAPABILITY_REGISTRY: dict[str, ModelCacheCapability] = {
     "anthropic.claude-sonnet-4-6": ModelCacheCapability(
         supports_explicit_cache=True,
         min_cache_tokens=1024,
+        max_checkpoints=4,
+        ttls=("5m", "1h"),
+        cache_fields=("system", "messages", "tools"),
+    ),
+    "anthropic.claude-haiku-5-5": ModelCacheCapability(
+        supports_explicit_cache=True,
+        min_cache_tokens=512,
+        max_checkpoints=4,
+        ttls=("5m", "1h"),
+        cache_fields=("system", "messages", "tools"),
+    ),
+    "anthropic.claude-sonnet-5-5": ModelCacheCapability(
+        supports_explicit_cache=True,
+        min_cache_tokens=512,
         max_checkpoints=4,
         ttls=("5m", "1h"),
         cache_fields=("system", "messages", "tools"),

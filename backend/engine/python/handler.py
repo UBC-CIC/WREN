@@ -99,6 +99,7 @@ from wren_engine.bedrock_telemetry import (
     emit_telemetry,
     parse_invocation_usage,
 )
+from wren_engine.bedrock_thinking import apply_thinking_off, extract_reply_text
 from wren_engine.cache_policy import (
     is_cache_validation_error,
     lookup_model_capability,
@@ -844,6 +845,21 @@ def build_structured_prompt(
     return structured
 
 
+def _require_reply_text(output: Any) -> str:
+    """Text of the first ``text`` block in a decoded response; raise if none.
+
+    Claude 5+ responses can lead with a ``thinking`` block, so ``content[0]`` is
+    not necessarily the answer.
+    """
+    text = extract_reply_text(output)
+    if text is None:
+        stop_reason = output.get('stop_reason') if isinstance(output, dict) else None
+        raise ValueError(
+            f"Bedrock response has no text content block (stop_reason={stop_reason!r})"
+        )
+    return text
+
+
 def invoke_bedrock(
     prompt: str,
     config: dict[str, Any],
@@ -899,6 +915,7 @@ def invoke_bedrock(
         }
         if system_text:
             body['system'] = system_text
+        apply_thinking_off(body, model_id)
 
         response = bedrock_client.invoke_model(
             modelId=model_id,
@@ -906,7 +923,7 @@ def invoke_bedrock(
         )
 
         output = json.loads(response['body'].read())
-        text = output['content'][0]['text']
+        text = _require_reply_text(output)
         stop_reason = str(output.get('stop_reason') or '')
 
         # OBSERVE-MODE telemetry: parse usage + emit metrics/logs. No cache_control,
@@ -1084,6 +1101,9 @@ def build_feedback_primary_request(
         "messages": [{"role": "user", "content": [*trusted_blocks, *post_blocks]}],
         "temperature": float(config.get("temperature", 0.4)),
     }
+    # Keep the thinking mode identical to the plain path: switching it would
+    # invalidate the prompt cache.
+    apply_thinking_off(body, model_id)
     return body, checkpoint_emitted, below_floor, poisoned
 
 
@@ -1198,7 +1218,7 @@ def invoke_bedrock_cached(
             body=json.dumps(body),
         )
         output = json.loads(response['body'].read())
-        text = output['content'][0]['text']
+        text = _require_reply_text(output)
         stop_reason = str(output.get('stop_reason') or '')
 
         latency_ms = (time.monotonic() - started_at) * 1000.0
@@ -1301,9 +1321,10 @@ def _send_plain_with_cache_telemetry(
         }
         if system_text:
             body['system'] = system_text
+        apply_thinking_off(body, model_id)
         response = bedrock_client.invoke_model(modelId=model_id, body=json.dumps(body))
         output = json.loads(response['body'].read())
-        text = output['content'][0]['text']
+        text = _require_reply_text(output)
         stop_reason = str(output.get('stop_reason') or '')
         latency_ms = (time.monotonic() - started_at) * 1000.0
         usage = parse_invocation_usage(output)
@@ -2191,6 +2212,7 @@ def judge_resolutions_with_llm(
         'system': system_text,
         'messages': [{'role': 'user', 'content': user_text}],
     }
+    apply_thinking_off(body, model_id)
 
     def _parse_verdicts(text: str) -> dict[str, ResolutionStatus]:
         if text.startswith('```'):
@@ -2254,7 +2276,8 @@ def judge_resolutions_with_llm(
             # OBSERVE-MODE telemetry: emit once the response decodes (verdict
             # parsing failures are handled below and do not change this baseline).
             _emit_judge_telemetry(model_id, response, raw, started_at, success=True)
-            text = raw.get('content', [{}])[0].get('text', '').strip()
+            # First `text` block: Claude 5+ responses can lead with `thinking`.
+            text = (extract_reply_text(raw) or '').strip()
             result = _parse_verdicts(text)
             fallback_count = len(items_to_judge) - len(result)
             if fallback_count > 0:

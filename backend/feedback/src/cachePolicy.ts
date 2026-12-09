@@ -81,13 +81,28 @@ export function normalizeModelKey(modelId: string): string {
 
 /**
  * Capability registry keyed by NORMALIZED model family/version (plan §7/§15).
- * Seeded for Claude Sonnet 4.6. Unknown/non-Anthropic keys are absent =>
+ * Seeded for Claude Sonnet 4.6; Claude Haiku 5.5 and Sonnet 5.5 values come from
+ * their Bedrock model cards. Unknown/non-Anthropic keys are absent =>
  * {@link lookupModelCapability} returns undefined => treated as uncached.
  */
 const CAPABILITY_REGISTRY: Readonly<Record<string, ModelCacheCapability>> = {
   'anthropic.claude-sonnet-4-6': {
     supportsExplicitCache: true,
     minCacheTokens: 1024,
+    maxCheckpoints: 4,
+    ttls: ['5m', '1h'],
+    cacheFields: ['system', 'messages', 'tools'],
+  },
+  'anthropic.claude-haiku-5-5': {
+    supportsExplicitCache: true,
+    minCacheTokens: 512,
+    maxCheckpoints: 4,
+    ttls: ['5m', '1h'],
+    cacheFields: ['system', 'messages', 'tools'],
+  },
+  'anthropic.claude-sonnet-5-5': {
+    supportsExplicitCache: true,
+    minCacheTokens: 512,
     maxCheckpoints: 4,
     ttls: ['5m', '1h'],
     cacheFields: ['system', 'messages', 'tools'],
