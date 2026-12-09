@@ -437,7 +437,6 @@ def run_pipeline(
         mp.setattr(handler, "load_department_prompt", lambda _wt, _c: "")
         mp.setattr(handler, "load_draft_segments", lambda _d, _c: copy.deepcopy(segments))
         mp.setattr(handler, "load_draft_footnotes", lambda _d, _c: [])
-        mp.setattr(handler, "load_reference_material", lambda _wt: [])
         mp.setattr(handler, "_load_prior_cached_items", lambda *a, **k: ([], None))
         mp.setattr(handler, "invoke_bedrock_cached", fake_cached)
         mp.setattr(handler, "invoke_bedrock", fake_invoke)
@@ -528,10 +527,6 @@ def _golden_variants() -> dict[str, dict[str, Any]]:
         }
     )
     guidance = {tax.ids[1]: "Formal, objective register.", tax.ids[5]: "Plain language."}
-    references = [
-        {"key": "refs/02_style.txt", "title": "Style Guide", "content": "Use plain language."},
-        {"key": "refs/01_cites.txt", "title": "Citation Guide", "content": "Cite with pinpoints."},
-    ]
     footnotes = [
         FootnoteMetadata(footnote_number=1, content="Smith v Jones, 2020 SCC 1 at para 4.",
                          author="", title="Smith v Jones", source="SCC", pinpoint="para 4", year="2020"),
@@ -547,7 +542,6 @@ def _golden_variants() -> dict[str, dict[str, Any]]:
         },
         "focus_indices": {**base, "focus": {0, 3}},
         "footnotes": {**base, "footnotes": footnotes},
-        "references": {**base, "references": references},
         "combined": {
             "config": _config(
                 [],
@@ -560,7 +554,6 @@ def _golden_variants() -> dict[str, dict[str, Any]]:
             "segments": make_segments(7),
             "focus": {1, 2},
             "footnotes": footnotes,
-            "references": references,
         },
     }
 
@@ -572,7 +565,6 @@ def _render_variant(variant: dict[str, Any]) -> str:
             copy.deepcopy(variant["meta"]),
             "Department guidance for memos.",
             copy.deepcopy(variant["segments"]),
-            copy.deepcopy(variant.get("references", [])),
             focus_paragraph_indices=variant.get("focus"),
             footnotes=variant.get("footnotes"),
         )

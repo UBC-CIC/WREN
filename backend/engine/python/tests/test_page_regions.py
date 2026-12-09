@@ -133,7 +133,7 @@ class TestPromptAssemblyWithPageRegions:
 
     def test_block_and_directive_present(self):
         prompt = assemble_prompt(
-            _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS, [],
+            _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS,
             page_regions=self._regions(),
         )
         assert prompt.count(f"label={PAGE_REGIONS_LABEL}") == 1
@@ -143,11 +143,11 @@ class TestPromptAssemblyWithPageRegions:
 
     def test_directive_is_dynamic_not_cached_config(self):
         structured = build_structured_prompt(
-            _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS, [],
+            _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS,
             page_regions=self._regions(),
         )
         baseline = build_structured_prompt(
-            _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS, [],
+            _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS,
         )
         assert PAGE_REGIONS_DIRECTIVE in structured.render()
         assert PAGE_REGIONS_DIRECTIVE not in baseline.render()
@@ -156,11 +156,11 @@ class TestPromptAssemblyWithPageRegions:
 
     def test_absent_is_byte_identical(self):
         baseline = assemble_prompt(
-            _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS, [],
+            _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS,
         )
         for regions in (None, PageRegions(), page_regions_from_columns(None, None)):
             prompt = assemble_prompt(
-                _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS, [],
+                _MINIMAL_CONFIG, _MINIMAL_DOC_TYPE_META, "", _SAMPLE_SEGMENTS,
                 page_regions=regions,
             )
             assert _normalize(prompt) == _normalize(baseline)

@@ -143,7 +143,6 @@ APPROVED_CONTENT_CLASSES: frozenset[str] = frozenset(
         "department_context",
         "document_type_config",
         "taxonomy",
-        "approved_reference",
     }
 )
 
@@ -323,7 +322,7 @@ def estimate_stable_prefix_tokens(*prefix_parts: str) -> int:
     """Conservatively estimate the token count of the stable/trusted prefix.
 
     Sums the character length of every trusted prefix part (system scaffolding,
-    document-type config, approved reference blocks, rubric text, etc.) and
+    document-type config, rubric text, etc.) and
     divides by :data:`CHARS_PER_TOKEN_ESTIMATE` (integer floor). This mirrors the
     estimate used by the primary-generation request builder so the eligibility
     DECISION and the actual checkpoint gate never disagree.

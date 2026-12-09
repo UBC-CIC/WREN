@@ -2,23 +2,9 @@ import pytest
 
 from wren_engine.debrief_budget import (
     DEBRIEF_TOKENS_PER_ITEM,
-    cap_reference_materials,
     debrief_max_tokens,
     strength_fill_max_tokens,
 )
-
-
-def test_cap_reference_materials_enforces_per_file_and_total() -> None:
-    materials = [
-        {"title": "a", "content": "x" * 8000},
-        {"title": "b", "content": "y" * 8000},
-        {"title": "c", "content": "z" * 8000},
-        {"title": "d", "content": "w" * 8000},
-    ]
-    capped = cap_reference_materials(materials)
-    assert all(len(m["content"]) <= 4000 for m in capped)
-    assert sum(len(m["content"]) for m in capped) <= 12_000
-    assert len(capped) < len(materials)
 
 
 def test_debrief_max_tokens_stays_in_budget() -> None:

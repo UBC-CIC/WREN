@@ -1,4 +1,4 @@
-"""Tests for deterministic approved-reference caching in primary generation.
+"""Tests for prompt caching in primary generation.
 
 Covers prompt-cache plan Task 7 (docs/prompt-cache-plan.md §7/§9/§10/§12.2/§14/§15),
 implemented with OPTION B (dynamic focus/density directives relocated to AFTER the
@@ -11,8 +11,8 @@ Guardrails asserted here:
   2. Student content (draft/footnotes/submitted-content framing) NEVER appears in
      or before the cached prefix / checkpoint; student blocks are unmarked.
   3. The random per-assembly boundary around untrusted student data is preserved.
-  4. Reference caching does not change the SEMANTIC content the model sees — only
-     block structure and (cached path) the position of the dynamic directives.
+  4. Caching does not change the SEMANTIC content the model sees — only block
+     structure and (cached path) the position of the dynamic directives.
 
 No live AWS: ``handler.boto3.client`` is patched with a fake that records the
 request body and returns a canned Anthropic reply.
@@ -117,7 +117,7 @@ def _base_config(instructions: str = _BIG_INSTRUCTIONS) -> dict[str, Any]:
     }
 
 
-def _build(monkeypatch, *, refs=None, focus=None, instructions=_BIG_INSTRUCTIONS, footnotes=None):
+def _build(monkeypatch, *, focus=None, instructions=_BIG_INSTRUCTIONS, footnotes=None):
     """Build a structured prompt with a pinned boundary token for determinism."""
     monkeypatch.setattr(prompt_assembly, "_generate_boundary_token", lambda: "FIXEDTOKEN")
     return handler.build_structured_prompt(
@@ -125,7 +125,6 @@ def _build(monkeypatch, *, refs=None, focus=None, instructions=_BIG_INSTRUCTIONS
         _DOC_TYPE_META,
         "Department instructions here.",
         _SEGMENTS,
-        refs or [],
         focus_paragraph_indices=focus,
         footnotes=footnotes,
     )
@@ -139,7 +138,7 @@ def _build(monkeypatch, *, refs=None, focus=None, instructions=_BIG_INSTRUCTIONS
 def test_off_path_sends_legacy_flat_structure(monkeypatch):
     _off_env(monkeypatch)
     fake = _install_fake_client(monkeypatch, _canned())
-    structured = _build(monkeypatch, refs=[{"title": "Guide", "content": "Ref body.", "key": "k1"}])
+    structured = _build(monkeypatch)
 
     handler.invoke_bedrock_cached(structured, _CONFIG, max_tokens=512, workload="feedback_primary")
 
@@ -156,7 +155,7 @@ def test_off_path_sends_legacy_flat_structure(monkeypatch):
 def test_off_path_body_byte_identical_to_invoke_bedrock(monkeypatch):
     """The OFF-path body must equal exactly what invoke_bedrock builds today."""
     _off_env(monkeypatch)
-    structured = _build(monkeypatch, refs=[{"title": "Guide", "content": "Ref body.", "key": "k1"}])
+    structured = _build(monkeypatch)
     flat_prompt = structured.render()
 
     # Capture the cached-wrapper (OFF) body.
@@ -180,13 +179,7 @@ def test_off_path_body_byte_identical_to_invoke_bedrock(monkeypatch):
 def test_cached_path_uses_content_blocks_with_single_checkpoint(monkeypatch):
     _explicit_env(monkeypatch)
     fake = _install_fake_client(monkeypatch, _canned())
-    structured = _build(
-        monkeypatch,
-        refs=[
-            {"title": "A", "content": "Alpha ref " * 200, "key": "k-a"},
-            {"title": "B", "content": "Bravo ref " * 200, "key": "k-b"},
-        ],
-    )
+    structured = _build(monkeypatch)
 
     handler.invoke_bedrock_cached(structured, _CONFIG, max_tokens=512, workload="feedback_primary")
 
@@ -203,8 +196,9 @@ def test_cached_path_uses_content_blocks_with_single_checkpoint(monkeypatch):
     # cache_control shape: ephemeral, no ttl key for 5m.
     assert content[checkpoint_idx]["cache_control"] == {"type": "ephemeral"}
 
-    # The checkpoint block is the LAST trusted-prefix block (a reference block).
-    assert "REFERENCE MATERIAL" in content[checkpoint_idx]["text"]
+    # The checkpoint is on the stable-config block, the first user block.
+    assert checkpoint_idx == 0
+    assert "Document-Type configuration" in content[0]["text"]
 
     # Dynamic directives appear AFTER the checkpoint.
     directive_idxs = [i for i, b in enumerate(content) if "INLINE DENSITY CAP" in b["text"]]
@@ -219,24 +213,7 @@ def test_cached_path_uses_content_blocks_with_single_checkpoint(monkeypatch):
     # No block at or before the checkpoint contains student content.
     for i in range(checkpoint_idx + 1):
         assert "SUBMITTED DOCUMENT" not in content[i]["text"]
-        assert "BEGIN UNTRUSTED DATA" not in content[i]["text"] or "REFERENCE MATERIAL" in content[i]["text"]
-
-
-def test_cached_path_checkpoint_on_stable_config_when_no_references(monkeypatch):
-    _explicit_env(monkeypatch)
-    fake = _install_fake_client(monkeypatch, _canned())
-    structured = _build(monkeypatch, refs=[])
-
-    handler.invoke_bedrock_cached(structured, _CONFIG, max_tokens=512, workload="feedback_primary")
-
-    body = json.loads(fake.calls[0]["body"])
-    content = body["messages"][0]["content"]
-    marked = [i for i, b in enumerate(content) if "cache_control" in b]
-    assert len(marked) == 1
-    # With no references, the checkpoint is on the stable-config block (first).
-    assert marked[0] == 0
-    assert "Document-Type configuration" in content[0]["text"]
-    assert "SUBMITTED DOCUMENT" not in content[0]["text"]
+        assert "BEGIN UNTRUSTED DATA" not in content[i]["text"]
 
 
 def test_cached_path_ttl_1h_honored(monkeypatch):
@@ -244,7 +221,7 @@ def test_cached_path_ttl_1h_honored(monkeypatch):
     monkeypatch.setenv("CACHE_TTL", "1h")
     monkeypatch.setenv("CACHE_ENABLED_WORKLOADS", "feedback_primary")
     fake = _install_fake_client(monkeypatch, _canned())
-    structured = _build(monkeypatch, refs=[{"title": "A", "content": "Alpha " * 400, "key": "k-a"}])
+    structured = _build(monkeypatch)
 
     handler.invoke_bedrock_cached(structured, _CONFIG, max_tokens=512, workload="feedback_primary")
 
@@ -256,61 +233,18 @@ def test_cached_path_ttl_1h_honored(monkeypatch):
 
 
 # --------------------------------------------------------------------------- #
-# 3. Deterministic references                                                  #
+# 3. Trusted prefix depends only on trusted inputs                             #
 # --------------------------------------------------------------------------- #
 
 
-def _cached_trusted_prefix_text(monkeypatch, refs) -> str:
-    """Return the concatenated trusted-prefix block text for the cached body."""
-    _explicit_env(monkeypatch)
-    fake = _install_fake_client(monkeypatch, _canned())
-    structured = _build(monkeypatch, refs=refs)
-    handler.invoke_bedrock_cached(structured, _CONFIG, max_tokens=512, workload="feedback_primary")
-    body = json.loads(fake.calls[0]["body"])
-    content = body["messages"][0]["content"]
-    # Trusted prefix = everything up to and including the checkpoint block.
-    marked = [i for i, b in enumerate(content) if "cache_control" in b][0]
-    return "\n".join(b["text"] for b in content[: marked + 1])
-
-
-def test_shuffled_s3_order_yields_same_trusted_prefix(monkeypatch):
-    refs_order_1 = [
-        {"title": "A", "content": "Alpha " * 200, "key": "doc/a.txt"},
-        {"title": "B", "content": "Bravo " * 200, "key": "doc/b.txt"},
-        {"title": "C", "content": "Charlie " * 200, "key": "doc/c.txt"},
-    ]
-    refs_order_2 = [refs_order_1[2], refs_order_1[0], refs_order_1[1]]
-
-    prefix_1 = _cached_trusted_prefix_text(monkeypatch, refs_order_1)
-    prefix_2 = _cached_trusted_prefix_text(monkeypatch, refs_order_2)
-    assert prefix_1 == prefix_2
-
-
-def test_editing_a_reference_changes_trusted_prefix(monkeypatch):
-    refs = [{"title": "A", "content": "Alpha " * 200, "key": "doc/a.txt"}]
-    refs_edited = [{"title": "A", "content": "Alpha EDITED " * 200, "key": "doc/a.txt"}]
-    assert _cached_trusted_prefix_text(monkeypatch, refs) != _cached_trusted_prefix_text(
-        monkeypatch, refs_edited
-    )
-
-
-def test_adding_a_reference_changes_trusted_prefix(monkeypatch):
-    refs = [{"title": "A", "content": "Alpha " * 200, "key": "doc/a.txt"}]
-    refs_more = refs + [{"title": "B", "content": "Bravo " * 200, "key": "doc/b.txt"}]
-    assert _cached_trusted_prefix_text(monkeypatch, refs) != _cached_trusted_prefix_text(
-        monkeypatch, refs_more
-    )
-
-
 def test_draft_only_change_does_not_change_trusted_prefix(monkeypatch):
-    refs = [{"title": "A", "content": "Alpha " * 200, "key": "doc/a.txt"}]
-    # Same refs, but the draft differs — trusted prefix must be unchanged.
+    # Same config, but the draft differs — trusted prefix must be unchanged.
     _explicit_env(monkeypatch)
 
     fake1 = _install_fake_client(monkeypatch, _canned())
     monkeypatch.setattr(prompt_assembly, "_generate_boundary_token", lambda: "FIXEDTOKEN")
     s1 = handler.build_structured_prompt(
-        _base_config(), _DOC_TYPE_META, "Dept.", [{"text": "Draft one."}], refs
+        _base_config(), _DOC_TYPE_META, "Dept.", [{"text": "Draft one."}]
     )
     handler.invoke_bedrock_cached(s1, _CONFIG, max_tokens=512, workload="feedback_primary")
     body1 = json.loads(fake1.calls[0]["body"])
@@ -320,7 +254,7 @@ def test_draft_only_change_does_not_change_trusted_prefix(monkeypatch):
     fake2 = _install_fake_client(monkeypatch, _canned())
     monkeypatch.setattr(prompt_assembly, "_generate_boundary_token", lambda: "FIXEDTOKEN")
     s2 = handler.build_structured_prompt(
-        _base_config(), _DOC_TYPE_META, "Dept.", [{"text": "A completely different draft."}], refs
+        _base_config(), _DOC_TYPE_META, "Dept.", [{"text": "A completely different draft."}]
     )
     handler.invoke_bedrock_cached(s2, _CONFIG, max_tokens=512, workload="feedback_primary")
     body2 = json.loads(fake2.calls[0]["body"])
@@ -328,16 +262,6 @@ def test_draft_only_change_does_not_change_trusted_prefix(monkeypatch):
     prefix2 = "\n".join(b["text"] for b in body2["messages"][0]["content"][: m2 + 1])
 
     assert prefix1 == prefix2
-
-
-def test_truncating_a_reference_changes_trusted_prefix(monkeypatch):
-    # A reference beyond the per-file cap is truncated; capping happens AFTER
-    # sorting, so a longer body yields a different (truncated) prefix.
-    short = [{"title": "A", "content": "Alpha " * 200, "key": "doc/a.txt"}]
-    huge = [{"title": "A", "content": "Alpha " * 5000, "key": "doc/a.txt"}]
-    assert _cached_trusted_prefix_text(monkeypatch, short) != _cached_trusted_prefix_text(
-        monkeypatch, huge
-    )
 
 
 # --------------------------------------------------------------------------- #
@@ -375,7 +299,6 @@ def _tiny_structured() -> Any:
     return PromptAssembler().assemble_structured(
         scaffolding,
         doc_type,
-        [],
         [UntrustedContent(label="SUBMITTED DOCUMENT", text="tiny draft")],
         dynamic_directives="INLINE DENSITY CAP: at most 5.",
         boundary_token="FIXEDTOKEN",
@@ -385,7 +308,7 @@ def _tiny_structured() -> Any:
 def test_below_floor_emits_no_checkpoint_and_falls_back_to_plain(monkeypatch):
     _explicit_env(monkeypatch)
     fake = _install_fake_client(monkeypatch, _canned())
-    # Tiny config + no references → trusted prefix well below 1024 tokens.
+    # Tiny scaffolding + config → trusted prefix well below 1024 tokens.
     structured = _tiny_structured()
 
     handler.invoke_bedrock_cached(structured, _CONFIG, max_tokens=512, workload="feedback_primary")
@@ -428,7 +351,7 @@ def test_cache_validation_error_triggers_single_uncached_retry(monkeypatch):
     err = ValueError("ValidationException: cache_control field is not supported")
     # First call raises the cache-validation error; second (retry) succeeds.
     fake = _install_fake_client(monkeypatch, _canned(), raise_on=[err])
-    structured = _build(monkeypatch, refs=[{"title": "A", "content": "Alpha " * 400, "key": "k"}])
+    structured = _build(monkeypatch)
 
     text, stop = handler.invoke_bedrock_cached(
         structured, _CONFIG, max_tokens=512, workload="feedback_primary"
@@ -448,7 +371,7 @@ def test_arbitrary_error_does_not_retry(monkeypatch):
     _explicit_env(monkeypatch)
     err = RuntimeError("some throttling or timeout, unrelated to caching")
     fake = _install_fake_client(monkeypatch, _canned(), raise_on=[err])
-    structured = _build(monkeypatch, refs=[{"title": "A", "content": "Alpha " * 400, "key": "k"}])
+    structured = _build(monkeypatch)
 
     with pytest.raises(RuntimeError):
         handler.invoke_bedrock_cached(
@@ -465,12 +388,10 @@ def test_arbitrary_error_does_not_retry(monkeypatch):
 
 
 def test_cached_body_contains_same_segments_as_off_body(monkeypatch):
-    refs = [{"title": "Guide", "content": "Reference guide body. " * 200, "key": "k1"}]
-
     # OFF body (flat).
     _off_env(monkeypatch)
     fake_off = _install_fake_client(monkeypatch, _canned())
-    structured_off = _build(monkeypatch, refs=refs, focus={0})
+    structured_off = _build(monkeypatch, focus={0})
     handler.invoke_bedrock_cached(structured_off, _CONFIG, max_tokens=512, workload="feedback_primary")
     off_body = json.loads(fake_off.calls[0]["body"])
     off_text = off_body["system"] + "\n" + off_body["messages"][0]["content"]
@@ -478,7 +399,7 @@ def test_cached_body_contains_same_segments_as_off_body(monkeypatch):
     # Cached body (content blocks).
     _explicit_env(monkeypatch)
     fake_cached = _install_fake_client(monkeypatch, _canned())
-    structured_cached = _build(monkeypatch, refs=refs, focus={0})
+    structured_cached = _build(monkeypatch, focus={0})
     handler.invoke_bedrock_cached(structured_cached, _CONFIG, max_tokens=512, workload="feedback_primary")
     cached_body = json.loads(fake_cached.calls[0]["body"])
     cached_text = cached_body["system"] + "\n" + "\n".join(
@@ -492,7 +413,6 @@ def test_cached_body_contains_same_segments_as_off_body(monkeypatch):
         "Legal Memo",                       # doc-type name
         "FOCUS DIRECTIVE",                  # dynamic directive
         "INLINE DENSITY CAP",               # dynamic directive
-        "REFERENCE MATERIAL: Guide",        # reference block label
         "SUBMITTED DOCUMENT",               # student block
         "Submitted content (UNTRUSTED DATA", # student framing
     ):
@@ -505,7 +425,7 @@ def test_cached_body_contains_same_segments_as_off_body(monkeypatch):
 # --------------------------------------------------------------------------- #
 
 
-def _cached_trusted_prefix_bytes(monkeypatch, *, refs, draft_text, boundary):
+def _cached_trusted_prefix_bytes(monkeypatch, *, draft_text, boundary):
     """Return the checkpointed trusted-prefix bytes (system + trusted blocks up
     to and including the checkpoint) for a cached feedback-primary request.
 
@@ -518,7 +438,7 @@ def _cached_trusted_prefix_bytes(monkeypatch, *, refs, draft_text, boundary):
     fake = _install_fake_client(monkeypatch, _canned())
     structured = handler.build_structured_prompt(
         _base_config(), _DOC_TYPE_META, "Department instructions here.",
-        [{"text": draft_text}], refs,
+        [{"text": draft_text}],
     )
     handler.invoke_bedrock_cached(
         structured, _CONFIG, max_tokens=512, workload="feedback_primary"
@@ -532,73 +452,33 @@ def _cached_trusted_prefix_bytes(monkeypatch, *, refs, draft_text, boundary):
 
 
 def test_cross_job_trusted_prefix_is_byte_stable_across_different_drafts(monkeypatch):
-    """CORE Bug 1 proof: same config + references but DIFFERENT student drafts
-    (and different per-assembly random tokens) produce the SAME checkpointed
-    trusted-prefix bytes, so Anthropic's exact-prefix match can reuse across jobs.
+    """CORE Bug 1 proof: same config but DIFFERENT student drafts (and different
+    per-assembly random tokens) produce the SAME checkpointed trusted-prefix
+    bytes, so Anthropic's exact-prefix match can reuse across jobs.
     """
-    refs = [
-        {"title": "A", "content": "Alpha reference body. " * 200, "key": "doc/a.txt"},
-        {"title": "B", "content": "Bravo reference body. " * 200, "key": "doc/b.txt"},
-    ]
-
     prefix_job1 = _cached_trusted_prefix_bytes(
-        monkeypatch, refs=refs, draft_text="First student draft.", boundary="TOKEN-JOB-1"
+        monkeypatch, draft_text="First student draft.", boundary="TOKEN-JOB-1"
     )
     prefix_job2 = _cached_trusted_prefix_bytes(
-        monkeypatch, refs=refs, draft_text="A totally different second draft!",
+        monkeypatch, draft_text="A totally different second draft!",
         boundary="TOKEN-JOB-2",
     )
 
     assert prefix_job1 == prefix_job2
     # And the stable trusted prefix must NOT contain the random boundary token
-    # of EITHER job (proves the reference region is not wrapped by it).
+    # of EITHER job.
     assert "TOKEN-JOB-1" not in prefix_job1
     assert "TOKEN-JOB-2" not in prefix_job2
-    # It DOES carry the stable trusted-reference delimiter instead.
-    assert "BEGIN TRUSTED REFERENCE DATA" in prefix_job1
-
-
-def test_reference_change_does_change_trusted_prefix(monkeypatch):
-    """A change to reference content changes the trusted prefix (cache must miss)."""
-    refs = [{"title": "A", "content": "Alpha " * 300, "key": "doc/a.txt"}]
-    refs_edited = [{"title": "A", "content": "Alpha EDITED " * 300, "key": "doc/a.txt"}]
-    p1 = _cached_trusted_prefix_bytes(
-        monkeypatch, refs=refs, draft_text="d", boundary="T"
-    )
-    p2 = _cached_trusted_prefix_bytes(
-        monkeypatch, refs=refs_edited, draft_text="d", boundary="T"
-    )
-    assert p1 != p2
-
-
-def test_reference_reorder_in_s3_does_not_change_trusted_prefix(monkeypatch):
-    """Reordering the S3 listing does NOT change the trusted prefix (canonical
-    ordering by key already sorts references before capping)."""
-    refs = [
-        {"title": "A", "content": "Alpha " * 200, "key": "doc/a.txt"},
-        {"title": "B", "content": "Bravo " * 200, "key": "doc/b.txt"},
-        {"title": "C", "content": "Charlie " * 200, "key": "doc/c.txt"},
-    ]
-    refs_shuffled = [refs[2], refs[0], refs[1]]
-    p1 = _cached_trusted_prefix_bytes(
-        monkeypatch, refs=refs, draft_text="d", boundary="T1"
-    )
-    p2 = _cached_trusted_prefix_bytes(
-        monkeypatch, refs=refs_shuffled, draft_text="d", boundary="T2"
-    )
-    assert p1 == p2
 
 
 def test_student_blocks_use_random_token_that_differs_across_assemblies(monkeypatch):
     """Property 12 preserved: student content is still wrapped by the RANDOM
     per-assembly token, which differs across assemblies."""
-    refs = [{"title": "A", "content": "Alpha " * 300, "key": "doc/a.txt"}]
-
     _explicit_env(monkeypatch)
     monkeypatch.setattr(prompt_assembly, "_generate_boundary_token", lambda: "RANDTOK-1")
     fake1 = _install_fake_client(monkeypatch, _canned())
     s1 = handler.build_structured_prompt(
-        _base_config(), _DOC_TYPE_META, "Dept.", [{"text": "draft"}], refs
+        _base_config(), _DOC_TYPE_META, "Dept.", [{"text": "draft"}]
     )
     handler.invoke_bedrock_cached(s1, _CONFIG, max_tokens=512, workload="feedback_primary")
     content1 = json.loads(fake1.calls[0]["body"])["messages"][0]["content"]
@@ -607,7 +487,7 @@ def test_student_blocks_use_random_token_that_differs_across_assemblies(monkeypa
     monkeypatch.setattr(prompt_assembly, "_generate_boundary_token", lambda: "RANDTOK-2")
     fake2 = _install_fake_client(monkeypatch, _canned())
     s2 = handler.build_structured_prompt(
-        _base_config(), _DOC_TYPE_META, "Dept.", [{"text": "draft"}], refs
+        _base_config(), _DOC_TYPE_META, "Dept.", [{"text": "draft"}]
     )
     handler.invoke_bedrock_cached(s2, _CONFIG, max_tokens=512, workload="feedback_primary")
     content2 = json.loads(fake2.calls[0]["body"])["messages"][0]["content"]
@@ -636,7 +516,7 @@ def _no_optional_fields_config() -> dict[str, Any]:
     }
 
 
-def _build_no_optional_fields(monkeypatch, *, refs):
+def _build_no_optional_fields(monkeypatch):
     monkeypatch.setattr(prompt_assembly, "_generate_boundary_token", lambda: "FIXEDTOKEN")
     # Empty department prompt too, so type_instruction_parts is empty.
     return handler.build_structured_prompt(
@@ -644,55 +524,14 @@ def _build_no_optional_fields(monkeypatch, *, refs):
         _DOC_TYPE_META,
         "",  # no department prompt
         _SEGMENTS,
-        refs,
     )
-
-
-def test_bug2_no_optional_fields_density_cap_only_after_checkpoint(monkeypatch):
-    """Repro of Bug 2: with no optional fields, the per-submission density cap
-    must appear ONLY in a post-checkpoint block — never in any trusted /
-    checkpointed block — and must NOT be duplicated."""
-    _explicit_env(monkeypatch)
-    fake = _install_fake_client(monkeypatch, _canned())
-    # A large reference pushes the trusted prefix over the token floor so a
-    # checkpoint is emitted even though the doc-type config is minimal.
-    refs = [{"title": "A", "content": "Alpha reference body. " * 400, "key": "doc/a.txt"}]
-    structured = _build_no_optional_fields(monkeypatch, refs=refs)
-
-    handler.invoke_bedrock_cached(
-        structured, _CONFIG, max_tokens=512, workload="feedback_primary"
-    )
-
-    body = json.loads(fake.calls[0]["body"])
-    content = body["messages"][0]["content"]
-
-    # A checkpoint IS emitted (large reference), on the last trusted block.
-    marked = [i for i, b in enumerate(content) if "cache_control" in b]
-    assert len(marked) == 1
-    checkpoint_idx = marked[0]
-
-    # The density cap appears EXACTLY ONCE across the whole request (not duplicated).
-    density_hits = [i for i, b in enumerate(content) if "INLINE DENSITY CAP" in b["text"]]
-    assert len(density_hits) == 1, "density cap should appear exactly once (not duplicated)"
-
-    # ...and that single occurrence is AFTER the checkpoint (never inside a
-    # trusted/checkpointed block).
-    assert density_hits[0] > checkpoint_idx
-
-    # No trusted/checkpointed block (index <= checkpoint) contains the density cap.
-    for i in range(checkpoint_idx + 1):
-        assert "INLINE DENSITY CAP" not in content[i]["text"]
-
-    # The stable config block itself is directive-free.
-    assert "INLINE DENSITY CAP" not in content[0]["text"]
 
 
 def test_bug2_no_optional_fields_off_path_still_byte_identical(monkeypatch):
     """The no-optional-fields OFF-path render must still round-trip byte-for-byte
     through invoke_bedrock (the density cap stays embedded in place on OFF)."""
     _off_env(monkeypatch)
-    refs = [{"title": "A", "content": "Alpha " * 100, "key": "doc/a.txt"}]
-    structured = _build_no_optional_fields(monkeypatch, refs=refs)
+    structured = _build_no_optional_fields(monkeypatch)
     flat = structured.render()
 
     fake_a = _install_fake_client(monkeypatch, _canned())
@@ -708,15 +547,15 @@ def test_bug2_no_optional_fields_off_path_still_byte_identical(monkeypatch):
     assert flat.count("INLINE DENSITY CAP") == 1
 
 
-def test_bug2_no_optional_fields_no_references_density_cap_only_after_checkpoint(monkeypatch):
-    """With no optional fields AND no references, the real system scaffolding
-    already exceeds the token floor, so a checkpoint is emitted on the stable
-    config block. The density cap must still appear ONLY after the checkpoint and
-    NOT be duplicated (the exact Bug 2 regression: the old code left it inside the
+def test_bug2_no_optional_fields_density_cap_only_after_checkpoint(monkeypatch):
+    """With no optional fields, the real system scaffolding already exceeds the
+    token floor, so a checkpoint is emitted on the stable config block. The
+    density cap must still appear ONLY after the checkpoint and NOT be
+    duplicated (the exact Bug 2 regression: the old code left it inside the
     stable config AND duplicated it after)."""
     _explicit_env(monkeypatch)
     fake = _install_fake_client(monkeypatch, _canned())
-    structured = _build_no_optional_fields(monkeypatch, refs=[])
+    structured = _build_no_optional_fields(monkeypatch)
 
     handler.invoke_bedrock_cached(
         structured, _CONFIG, max_tokens=512, workload="feedback_primary"
@@ -729,7 +568,7 @@ def test_bug2_no_optional_fields_no_references_density_cap_only_after_checkpoint
     marked = [i for i, b in enumerate(content) if "cache_control" in b]
     assert len(marked) == 1
     checkpoint_idx = marked[0]
-    # No references → checkpoint is on the stable-config block (index 0).
+    # The checkpoint is on the stable-config block (index 0).
     assert checkpoint_idx == 0
 
     # Density cap appears exactly once, AFTER the checkpoint (never inside it).
@@ -750,7 +589,7 @@ def test_poisoned_checkpoint_falls_back_to_plain_path(monkeypatch):
     (never sends a poisoned checkpoint)."""
     _explicit_env(monkeypatch)
     fake = _install_fake_client(monkeypatch, _canned())
-    structured = _build(monkeypatch, refs=[{"title": "A", "content": "Alpha " * 400, "key": "k"}])
+    structured = _build(monkeypatch)
 
     # Simulate contamination: force the stable config to contain the directive text.
     poisoned = handler.StructuredFeedbackPrompt(
@@ -758,12 +597,9 @@ def test_poisoned_checkpoint_falls_back_to_plain_path(monkeypatch):
         stable_document_type_config=structured.stable_document_type_config
         + "\n\n" + structured.dynamic_directives,
         dynamic_directives=structured.dynamic_directives,
-        reference_blocks=structured.reference_blocks,
-        trusted_reference_blocks=structured.trusted_reference_blocks,
         student_blocks=structured.student_blocks,
         boundary_token=structured.boundary_token,
         document_type=structured.document_type,
-        reference_content=structured.reference_content,
         student_content=structured.student_content,
         _user_message=structured._user_message,
         _legacy_string=structured._legacy_string,

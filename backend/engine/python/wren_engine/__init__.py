@@ -87,13 +87,6 @@ from .carry_forward import (
     CarryForwardDecision,
     ConfigSnapshot,
 )
-from .citation_attachment import (
-    Citation,
-    CitationAttacher,
-    CitedFeedbackItem,
-    CitedStructuralItem,
-    RELEVANCE_THRESHOLD,
-)
 from .feedback_classifier import (
     ClassificationOutcome,
     DensityOutcome,
@@ -120,14 +113,6 @@ from .prompt_assembly import (
     PromptAssembler,
     SystemScaffolding,
     UntrustedContent,
-)
-from .reference_store import (
-    ReferenceBundle,
-    ReferenceBundleBuilder,
-    ReferenceChunk,
-    ReferenceMaterial,
-    ReferenceTier,
-    RetrievalResult,
 )
 from .structural_feedback import (
     DEFAULT_STRUCTURAL_CAP,
@@ -205,21 +190,6 @@ __all__ = [
     "CachedFeedbackItem",
     "CacheKey",
     "ConfigSnapshot",
-    # Two-tier reference models (Requirement 20, 22 / Task 10.1). Not wired
-    # into the request path: grounding is full-text, see handler.py.
-    "ReferenceBundleBuilder",
-    "ReferenceBundle",
-    "ReferenceMaterial",
-    "ReferenceChunk",
-    "ReferenceTier",
-    "RetrievalResult",
-    # Citation attachment (Requirement 21 / REQ-REFMAT-CITE-01 / Task 10.3).
-    # Not wired into the request path.
-    "CitationAttacher",
-    "Citation",
-    "CitedFeedbackItem",
-    "CitedStructuralItem",
-    "RELEVANCE_THRESHOLD",
     # Async feedback job execution (Requirement 47, 48 / Task 9.12)
     "AsyncFeedbackJobRunner",
     "FeedbackJob",

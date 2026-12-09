@@ -235,7 +235,6 @@ def run_job(
     monkeypatch.setattr(handler, "load_draft_segments", lambda _d, _c: copy.deepcopy(CF_SEGMENTS))
     monkeypatch.setattr(handler, "load_draft_footnotes", lambda _d, _c: [])
     monkeypatch.setattr(handler, "load_draft_page_regions", lambda _d, _c: handler.PageRegions())
-    monkeypatch.setattr(handler, "load_reference_material", lambda _wt: [])
     monkeypatch.setattr(
         handler,
         "_load_prior_cached_items",

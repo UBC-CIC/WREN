@@ -275,7 +275,6 @@ def run_job(
         mp.setattr(handler, "load_department_prompt", lambda _wt, _c: department_prompt)
         mp.setattr(handler, "load_draft_segments", lambda _d, _c: copy.deepcopy(segments))
         mp.setattr(handler, "load_draft_footnotes", lambda _d, _c: [])
-        mp.setattr(handler, "load_reference_material", lambda _wt: [])
         mp.setattr(handler, "_load_prior_cached_items", fake_load_prior)
         mp.setattr(handler, "_persist_carried_forward_items", fake_persist_cf)
         mp.setattr(handler, "invoke_bedrock_cached", fake_cached)

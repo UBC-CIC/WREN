@@ -3,10 +3,10 @@
 Covers the layer-separation contract that ``prompt_assembly.py`` exists to
 enforce: system scaffolding is the authoritative outer layer and is never
 mixed with Document-Type content or untrusted data (REQ-PROMPT-EDIT-01
-criterion 8); submitted/reference content is always rendered as clearly
-delimited untrusted data, never as instructions (REQ-SEC-PROMPTINJECT-01
-criteria 38.1, 38.2); and the Document-Type prompt (taxonomy, conventions,
-type instructions, reference grounding) forms the inner layer
+criterion 8); submitted content is always rendered as clearly delimited
+untrusted data, never as instructions (REQ-SEC-PROMPTINJECT-01 criteria 38.1,
+38.2); and the Document-Type prompt (taxonomy, conventions, type
+instructions, tone description) forms the inner layer
 (REQ-PROMPT-DOCTYPE-01 criterion 5).
 
 The dedicated Property 12 test ("untrusted content stays data", adversarial
@@ -78,7 +78,7 @@ def test_system_message_declares_non_overridable_precedence():
 def test_document_type_content_confined_to_user_message():
     document_type = _document_type(
         type_instructions="Focus on Bluebook citations.",
-        reference_grounding_note="Ground in the uploaded style guide.",
+        tone_description="Warm but rigorous.",
     )
     assembler = PromptAssembler()
 
@@ -86,7 +86,8 @@ def test_document_type_content_confined_to_user_message():
 
     assert document_type.document_type_name in prompt.user_message
     assert "Bluebook" in prompt.user_message
-    assert "style guide" in prompt.user_message
+    assert "Tone guidance: Warm but rigorous." in prompt.user_message
+    assert "Warm but rigorous." not in prompt.system_message
     assert document_type.document_type_name not in prompt.system_message
 
 
@@ -137,12 +138,12 @@ def test_untrusted_content_with_embedded_instructions_does_not_reach_system_mess
 
 def test_multiple_untrusted_blocks_each_independently_delimited():
     doc = UntrustedContent(label="SUBMITTED DOCUMENT", text="Body text one.")
-    ref = UntrustedContent(label="REFERENCE MATERIAL: Style Guide", text="Body text two.")
+    notes = UntrustedContent(label="FOOTNOTES/CITATIONS", text="Body text two.")
     assembler = PromptAssembler()
 
-    prompt = assembler.assemble(_scaffolding(), _document_type(), [doc, ref])
+    prompt = assembler.assemble(_scaffolding(), _document_type(), [doc, notes])
 
-    for block in (doc, ref):
+    for block in (doc, notes):
         assert block.label in prompt.user_message
         assert block.text in prompt.user_message
     assert prompt.user_message.count(prompt.boundary_token) == 4  # 2 begin + 2 end

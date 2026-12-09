@@ -88,7 +88,7 @@ def _build(ids, names, selection):
     prompt_assembly._generate_boundary_token = lambda: "FIXEDTOKEN"
     try:
         return handler.build_structured_prompt(
-            _config(selection, ids, names), _meta(ids, names), "", copy.deepcopy(SEGMENTS), []
+            _config(selection, ids, names), _meta(ids, names), "", copy.deepcopy(SEGMENTS)
         )
     finally:
         prompt_assembly._generate_boundary_token = original
@@ -137,7 +137,7 @@ def test_no_selection_config_matches_frozen_legacy(data) -> None:
         density="medium",
         category_priority=tuple([]),
         type_instructions=stable.type_instructions,
-        reference_grounding_note="",
+        tone_description="",
     )
     assert stable == frozen
     assert dataclasses.asdict(stable) == dataclasses.asdict(frozen)

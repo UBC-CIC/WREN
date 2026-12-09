@@ -70,7 +70,7 @@ def _meta(ids=IDS, names=NAMES) -> dict[str, Any]:
 def _render(monkeypatch: pytest.MonkeyPatch, config, meta) -> str:
     monkeypatch.setattr(prompt_assembly, "_generate_boundary_token", lambda: "FIXEDTOKEN")
     return handler.build_structured_prompt(
-        copy.deepcopy(config), copy.deepcopy(meta), "", copy.deepcopy(SEGMENTS), []
+        copy.deepcopy(config), copy.deepcopy(meta), "", copy.deepcopy(SEGMENTS)
     ).render()
 
 
@@ -166,7 +166,7 @@ def test_stable_and_legacy_configs_both_filtered(monkeypatch):
     monkeypatch.setattr(prompt_assembly, "_generate_boundary_token", lambda: "FIXEDTOKEN")
     selection = [IDS[1], IDS[3]]
     structured = handler.build_structured_prompt(
-        _config(selection), _meta(), "", copy.deepcopy(SEGMENTS), []
+        _config(selection), _meta(), "", copy.deepcopy(SEGMENTS)
     )
     stable = structured.document_type
     assert stable.category_ids == (IDS[1], IDS[3])

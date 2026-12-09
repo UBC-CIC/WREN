@@ -76,7 +76,6 @@ class TestPromptAssemblyWithFootnotes:
             _MINIMAL_DOC_TYPE_META,
             "",
             _SAMPLE_SEGMENTS,
-            [],
             footnotes=footnotes,
         )
 
@@ -97,7 +96,6 @@ class TestPromptAssemblyWithFootnotes:
             _MINIMAL_DOC_TYPE_META,
             "",
             _SAMPLE_SEGMENTS,
-            [],
             footnotes=None,
         )
         prompt_empty = assemble_prompt(
@@ -105,7 +103,6 @@ class TestPromptAssemblyWithFootnotes:
             _MINIMAL_DOC_TYPE_META,
             "",
             _SAMPLE_SEGMENTS,
-            [],
             footnotes=[],
         )
 
@@ -128,14 +125,12 @@ class TestPromptAssemblyWithFootnotes:
             _MINIMAL_DOC_TYPE_META,
             "",
             _SAMPLE_SEGMENTS,
-            [],
         )
         prompt_with_none = assemble_prompt(
             _MINIMAL_CONFIG,
             _MINIMAL_DOC_TYPE_META,
             "",
             _SAMPLE_SEGMENTS,
-            [],
             footnotes=None,
         )
 
@@ -159,7 +154,6 @@ class TestPromptAssemblyWithFootnotes:
             _MINIMAL_DOC_TYPE_META,
             "",
             _SAMPLE_SEGMENTS,
-            [],
             footnotes=footnotes,
         )
 
@@ -181,7 +175,6 @@ class TestPromptAssemblyWithFootnotes:
             _MINIMAL_DOC_TYPE_META,
             "",
             _SAMPLE_SEGMENTS,
-            [],
             footnotes=footnotes,
         )
 
@@ -204,7 +197,6 @@ def test_assemble_prompt_includes_inline_density_cap() -> None:
         _MINIMAL_DOC_TYPE_META,
         "",
         _SAMPLE_SEGMENTS,
-        [],
     )
     assert "INLINE DENSITY CAP:" in prompt
     assert 'kind="inline"' in prompt
@@ -214,16 +206,3 @@ def test_assemble_prompt_includes_inline_density_cap() -> None:
     assert "COMPLETE SENTENCE:" in prompt
     assert "NO SHORTENING" not in prompt
 
-
-def test_assemble_prompt_caps_large_reference_files() -> None:
-    huge = "word " * 5000
-    prompt = assemble_prompt(
-        _MINIMAL_CONFIG,
-        _MINIMAL_DOC_TYPE_META,
-        "",
-        _SAMPLE_SEGMENTS,
-        [{"title": "style-guide", "content": huge}],
-    )
-    assert "REFERENCE MATERIAL: style-guide" in prompt
-    assert huge not in prompt
-    assert prompt.count("word") < 5000

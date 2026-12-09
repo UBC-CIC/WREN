@@ -67,9 +67,8 @@ MAX_FOOTNOTES_RENDERED = 500
 # are dropped from the rendered block.
 MAX_FOOTNOTE_NUMBER = 100_000
 
-# EMF namespace for Feedback Engine prompt-assembly metrics (matches
-# ``debrief_budget.REFERENCE_CAP_EMF_NAMESPACE``). Only ``workload`` is a
-# dimension: no user, document, draft, department, or job identifiers.
+# EMF namespace for Feedback Engine prompt-assembly metrics. Only ``workload``
+# is a dimension: no user, document, draft, department, or job identifiers.
 FOOTNOTE_CAP_EMF_NAMESPACE = "WREN/FeedbackEngine"
 
 
@@ -210,8 +209,7 @@ def _emit_footnote_cap_telemetry(
     """Log a warning and emit one EMF line when footnotes were capped.
 
     Covers body/metadata truncation and whole-footnote drops. Never raises:
-    telemetry must not break prompt assembly (mirrors
-    ``debrief_budget.emit_reference_cap_telemetry``).
+    telemetry must not break prompt assembly.
     """
     out = sink if sink is not None else print
     try:

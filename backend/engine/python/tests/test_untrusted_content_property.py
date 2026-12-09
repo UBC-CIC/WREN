@@ -1,7 +1,7 @@
 """Property test: Untrusted content stays as data (Task 9.2 / Property 12).
 
-For any submitted document or Reference Material content (including content
-that embeds adversarial instructions), prompt assembly places that content
+For any submitted document content (including content that embeds
+adversarial instructions), prompt assembly places that content
 inside the delimited untrusted-data region and never in the system-instruction
 layer, so submitted instructions cannot override system scaffolding or the
 no-ghostwriting guardrail.

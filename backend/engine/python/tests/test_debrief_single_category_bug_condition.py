@@ -249,7 +249,6 @@ def run_job(
         mp.setattr(handler, "load_department_prompt", lambda _wt, _c: "")
         mp.setattr(handler, "load_draft_segments", lambda _d, _c: copy.deepcopy(_SEGMENTS))
         mp.setattr(handler, "load_draft_footnotes", lambda _d, _c: [])
-        mp.setattr(handler, "load_reference_material", lambda _wt: [])
         mp.setattr(handler, "_load_prior_cached_items", lambda *a, **k: ([], None))
         mp.setattr(handler, "invoke_bedrock_cached", fake_cached)
         mp.setattr(handler, "invoke_bedrock", fake_invoke)
@@ -357,7 +356,7 @@ def _criteria_blocks(rendered: str) -> list[str]:
     for chunk in after.split("\n\n"):
         if not chunk.startswith("["):
             break
-        blocks.append(chunk.split("\nReference grounding:")[0])
+        blocks.append(chunk.split("\nTone guidance:")[0])
     return blocks
 
 
@@ -379,7 +378,7 @@ def test_case3_deselected_category_absent_from_prompt(
     config = _config(selection, density_description=json.dumps({"v": 1, "overrides": overrides}))
 
     rendered = handler.build_structured_prompt(
-        config, _meta(tax), "", copy.deepcopy(_SEGMENTS), []
+        config, _meta(tax), "", copy.deepcopy(_SEGMENTS)
     ).render()
 
     taxonomy = _taxonomy_lines(rendered)
