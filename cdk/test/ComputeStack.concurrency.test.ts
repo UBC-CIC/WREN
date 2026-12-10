@@ -57,7 +57,6 @@ function synthReservedConcurrency(config: AppConfig): Map<string, number | undef
     databaseProxyEndpoint: "test-proxy.proxy-abcdefghijkl.ca-central-1.rds.amazonaws.com",
     databaseSecretArns,
     documentsBucketName: "wren-test-storage-documents",
-    referenceBucketName: "wren-test-storage-reference",
     storageEncryptionKey,
     conversationTableName: "wren-test-conversations",
     userPoolId: `${TEST_REGION}_TESTPOOL1`,

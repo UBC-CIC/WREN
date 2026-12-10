@@ -154,7 +154,6 @@ const computeStack = new ComputeStack(app, stackName(config, "Compute"), {
   databaseProxyEndpoint: databaseStack.proxyEndpoint,
   databaseSecretArns: databaseStack.appDbSecretArns,
   documentsBucketName: storageStack.documentsBucketName,
-  referenceBucketName: storageStack.referenceBucketName,
   storageEncryptionKey: storageStack.storage.encryptionKey,
   conversationTableName: storageStack.conversationTableName,
   userPoolId: cognitoStack.userPoolId,

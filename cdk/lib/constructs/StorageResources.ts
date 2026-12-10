@@ -93,6 +93,8 @@ export class StorageResources extends Construct {
         },
       }),
     );
+    // Unused: WREN has no reference documents. Kept only while StorageStack
+    // still exports its name for an old Compute import; remove both together.
     this.referenceBucket = this.createBucket("Reference");
     this.conversationTable = this.createConversationTable();
 

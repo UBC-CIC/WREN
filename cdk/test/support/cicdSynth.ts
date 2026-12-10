@@ -76,7 +76,6 @@ export function synthCompute(): SynthResult {
     databaseProxyEndpoint: `${config.stackPrefix}-proxy.proxy-abcdefghijkl.${TEST_REGION}.rds.amazonaws.com`,
     databaseSecretArns,
     documentsBucketName: `${config.stackPrefix.toLowerCase()}-storage-documents`,
-    referenceBucketName: `${config.stackPrefix.toLowerCase()}-storage-reference`,
     storageEncryptionKey,
     conversationTableName: `${config.stackPrefix}-conversations`,
     userPoolId: `${TEST_REGION}_TESTPOOL1`,

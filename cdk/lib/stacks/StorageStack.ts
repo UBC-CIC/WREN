@@ -24,10 +24,6 @@ export class StorageStack extends Stack {
     return this.storage.documentsBucket.bucketName;
   }
 
-  get referenceBucketName(): string {
-    return this.storage.referenceBucket.bucketName;
-  }
-
   get conversationTableName(): string {
     return this.storage.conversationTable.tableName;
   }
@@ -45,11 +41,11 @@ export class StorageStack extends Stack {
       description: "Name of the S3 bucket holding submitted document bytes.",
     });
 
-    new StringParameter(this, "ReferenceBucketNameParameter", {
-      parameterName: ssmParameterNames.referenceBucketName(props.config),
-      stringValue: this.referenceBucketName,
-      description: "Name of the S3 bucket holding Reference Material bytes.",
-    });
+    // Compute previously imported the reference bucket name across stacks.
+    // CloudFormation refuses to delete an in-use export, so keep publishing it
+    // until Compute has been deployed once without the reference bucket; then
+    // remove this call, the bucket, and its CloudTrail selector, and redeploy.
+    this.exportValue(this.storage.referenceBucket.bucketName);
 
     new StringParameter(this, "ConversationTableNameParameter", {
       parameterName: ssmParameterNames.conversationTableName(props.config),

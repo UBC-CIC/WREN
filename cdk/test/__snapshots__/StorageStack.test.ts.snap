@@ -2,6 +2,16 @@
 
 exports[`StorageStack matches the synthesized template snapshot 1`] = `
 {
+  "Outputs": {
+    "ExportsOutputRefStorageReferenceBucket77460B50BE44C9A9": {
+      "Export": {
+        "Name": "wren-test-Storage:ExportsOutputRefStorageReferenceBucket77460B50BE44C9A9",
+      },
+      "Value": {
+        "Ref": "StorageReferenceBucket77460B50",
+      },
+    },
+  },
   "Parameters": {
     "BootstrapVersion": {
       "Default": "/cdk-bootstrap/hnb659fds/version",
@@ -28,17 +38,6 @@ exports[`StorageStack matches the synthesized template snapshot 1`] = `
         "Type": "String",
         "Value": {
           "Ref": "StorageDocumentsBucket59145458",
-        },
-      },
-      "Type": "AWS::SSM::Parameter",
-    },
-    "ReferenceBucketNameParameter1F9B3410": {
-      "Properties": {
-        "Description": "Name of the S3 bucket holding Reference Material bytes.",
-        "Name": "/wren-test/storage/reference-bucket-name",
-        "Type": "String",
-        "Value": {
-          "Ref": "StorageReferenceBucket77460B50",
         },
       },
       "Type": "AWS::SSM::Parameter",

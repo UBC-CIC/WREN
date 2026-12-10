@@ -508,9 +508,6 @@ export const ssmParameterNames = {
   /** Name of the S3 bucket holding submitted document bytes. */
   documentsBucketName: (config: AppConfig): string =>
     `/${config.stackPrefix}/storage/documents-bucket-name`,
-  /** Name of the S3 bucket holding Reference Material bytes. */
-  referenceBucketName: (config: AppConfig): string =>
-    `/${config.stackPrefix}/storage/reference-bucket-name`,
   /** Name of the DynamoDB conversation/session-state table. */
   conversationTableName: (config: AppConfig): string =>
     `/${config.stackPrefix}/storage/conversation-table-name`,

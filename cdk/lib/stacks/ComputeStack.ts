@@ -54,9 +54,7 @@ export interface ComputeStackProps extends StackProps {
   readonly databaseSecretArns: Record<AppDbRole, string>;
   /** S3 bucket name for submitted documents. */
   readonly documentsBucketName: string;
-  /** S3 bucket name for reference materials. */
-  readonly referenceBucketName: string;
-  /** KMS key encrypting the documents / reference buckets (SSE-KMS). */
+  /** KMS key encrypting the documents bucket and conversation table (SSE-KMS). */
   readonly storageEncryptionKey: IKey;
   /** DynamoDB conversation table name. */
   readonly conversationTableName: string;
@@ -370,7 +368,6 @@ export class ComputeStack extends Stack {
         // Verifies the authorizer-context signature.
         ...authContextSigningEnv,
         ...authContextVerifyEnv,
-        REFERENCE_BUCKET_NAME: props.referenceBucketName,
         BEDROCK_MODEL_ID: config.bedrockModelId,
         COGNITO_USER_POOL_ID: props.userPoolId,
         PROMPT_GUARDRAIL_ID: props.promptGuardrailId,
@@ -493,7 +490,6 @@ export class ComputeStack extends Stack {
         DB_SECRET_ARN: secrets.wren_feedback_engine,
         BEDROCK_MODEL_ID: config.bedrockModelId,
         STACK_PREFIX: config.stackPrefix,
-        REFERENCE_BUCKET_NAME: props.referenceBucketName,
         DOCUMENTS_BUCKET_NAME: props.documentsBucketName,
         // Prompt-cache decision layer (plan §15). Same safe defaults as the
         // orchestrator; the Python runtime reads these keys.
@@ -786,16 +782,6 @@ export class ComputeStack extends Stack {
     });
     orphanUploadSweepRule.addTarget(new targets.LambdaFunction(orphanUploadSweepFunction));
 
-    // Admin Lambda: S3 read/delete on reference material. PutObject is
-    // intentionally omitted (finding S-3): no code in the admin backend uploads
-    // reference bytes, so the write grant was unused. Restore it only alongside
-    // an in-repo, shape-validated upload path.
-    this.adminFunction.addToRolePolicy(new iam.PolicyStatement({
-      actions: ["s3:GetObject", "s3:DeleteObject"],
-      resources: [`arn:aws:s3:::${props.referenceBucketName}/*`],
-    }));
-    props.storageEncryptionKey.grantEncryptDecrypt(this.adminFunction);
-
     // Sync-cognito-admins Lambda: Cognito ListUsersInGroup (removed from the
     // API-facing Admin role, which no longer runs the script).
     this.syncCognitoAdminsFunction.addToRolePolicy(new iam.PolicyStatement({
@@ -877,19 +863,10 @@ export class ComputeStack extends Stack {
     // ConversationHistory is SSE-KMS with the storage CMK — DynamoDB calls need decrypt/encrypt.
     props.storageEncryptionKey.grantEncryptDecrypt(this.feedbackOrchestratorFunction);
 
-    // Feedback Engine: S3 read for documents + reference materials.
+    // Feedback Engine: S3 read for documents.
     this.feedbackEngineFunction.addToRolePolicy(new iam.PolicyStatement({
       actions: ["s3:GetObject"],
-      resources: [
-        `arn:aws:s3:::${props.documentsBucketName}/*`,
-        `arn:aws:s3:::${props.referenceBucketName}/*`,
-      ],
-    }));
-    this.feedbackEngineFunction.addToRolePolicy(new iam.PolicyStatement({
-      actions: ["s3:ListBucket"],
-      resources: [
-        `arn:aws:s3:::${props.referenceBucketName}`,
-      ],
+      resources: [`arn:aws:s3:::${props.documentsBucketName}/*`],
     }));
 
     // Feedback Engine: SQS consume (read/delete messages from feedback queue).
