@@ -141,19 +141,6 @@ Table topic {
   created_at timestamptz [not null]
 }
 
-Table reference_material {
-  id uuid [pk]
-  tier text [not null, note: 'department | type (legacy org/domain CHECK fixed in migration 0004)']
-  department_id uuid [note: 'Set for department-tier rows']
-  document_type_id uuid [note: 'Set for type-tier rows']
-  title text [not null]
-  section text
-  content_kind text [not null, note: 'file | text | html']
-  s3_key text
-  inline_content text
-  created_at timestamptz [not null]
-}
-
 //
 // Document, draft, ingest
 //
@@ -213,7 +200,6 @@ Table feedback_item {
   quoted_text text
   positive_note text
   current_anchor_id uuid
-  citation_reference_id uuid
   source_draft_id uuid [not null]
   created_at timestamptz [not null]
 }
@@ -404,7 +390,6 @@ Ref: user_roles.assigned_by > user_identities.user_id
 // department references
 Ref: document_type.department_id > department.id [delete: cascade]
 Ref: topic.department_id > department.id [delete: cascade]
-Ref: reference_material.department_id > department.id [delete: cascade]
 Ref: department_visibility_grant.department_id > department.id [delete: cascade]
 Ref: activity_event.department_id > department.id [delete: set null]
 
@@ -414,7 +399,6 @@ Ref: document_type_config.document_type_id > document_type.id [delete: cascade]
 Ref: error_category.document_type_id > document_type.id [delete: cascade]
 Ref: content_type.document_type_id > document_type.id [delete: cascade]
 Ref: custom_metadata_field.document_type_id > document_type.id [delete: cascade]
-Ref: reference_material.document_type_id > document_type.id [delete: cascade]
 Ref: document.document_type_id > document_type.id [delete: restrict]
 Ref: override.document_type_id > document_type.id [delete: cascade]
 Ref: feedback_helpfulness_rating.document_type_id > document_type.id
@@ -438,7 +422,6 @@ Ref: feedback_item.source_draft_id > draft.id [delete: cascade]
 Ref: anchor.feedback_item_id > feedback_item.id [delete: cascade]
 Ref: resolution_status_history.feedback_item_id > feedback_item.id [delete: cascade]
 Ref: feedback_item.error_category_id > error_category.id [delete: restrict]
-Ref: feedback_item.citation_reference_id > reference_material.id [delete: set null]
 Ref: feedback_item.current_anchor_id > anchor.id [delete: set null]
 
 // error_category reference from section applicability

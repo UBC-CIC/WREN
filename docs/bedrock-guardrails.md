@@ -103,7 +103,7 @@ Student draft text is never treated as instructions. During prompt assembly (`ba
 
 ```text
 BEGIN UNTRUSTED DATA [{boundary_token}] label={block.label}
-  {student draft / reference material}
+  {student draft / footnotes / page header and footer}
 END UNTRUSTED DATA [{boundary_token}]
 ```
 

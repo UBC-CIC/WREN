@@ -7,7 +7,7 @@ This document lists every S3 bucket WREN creates or writes to. For each one it c
 | Bucket | Owner (stack / construct) | Region | Name source | Example name |
 | --- | --- | --- | --- | --- |
 | Documents | `${prefix}-Storage` / `Storage/DocumentsBucket` | Data-plane (`ca-central-1`) | CloudFormation auto-name | `wren-dev-storage-storagedocumentsbucket59145458-1a2b3c4d5e6f` |
-| Reference | `${prefix}-Storage` / `Storage/ReferenceBucket` | Data-plane | CloudFormation auto-name | `wren-dev-storage-storagereferencebucket77460b50-6f5e4d3c2b1a` |
+| Reference (unused, pending removal; see [3.2](#32-reference-bucket-unused)) | `${prefix}-Storage` / `Storage/ReferenceBucket` | Data-plane | CloudFormation auto-name | `wren-dev-storage-storagereferencebucket77460b50-6f5e4d3c2b1a` |
 | CloudFront access logs | `${prefix}-CloudFrontWaf` / `AccessLogs` | `us-east-1` | CloudFormation auto-name | `wren-dev-cloudfrontwaf-accesslogs8b620eca-0a1b2c3d4e5f` |
 | CodePipeline artifacts | `${prefix}-Cicd` / `Pipeline/ArtifactsBucket` (only when the pipeline is enabled) | Data-plane | CloudFormation auto-name | `wren-dev-cicd-pipelineartifactsbucket22248f97-9f8e7d6c5b4a` |
 | CDK bootstrap assets | `CDKToolkit` (created by `cdk bootstrap`, not by WREN) | Data-plane and `us-east-1` | CDK bootstrap convention | `cdk-hnb659fds-assets-111122223333-ca-central-1` |
@@ -46,7 +46,6 @@ Application code never hard-codes bucket names. The Storage stack publishes them
 | Bucket | SSM parameter | Env var | Consumers |
 | --- | --- | --- | --- |
 | Documents | `/${stackPrefix}/storage/documents-bucket-name` | `DOCUMENTS_BUCKET_NAME` | Document Lambda, ingest worker, Feedback Engine |
-| Reference | `/${stackPrefix}/storage/reference-bucket-name` | `REFERENCE_BUCKET_NAME` | Feedback Engine, Admin Lambda |
 
 The Document Lambda also receives `DOCUMENTS_KMS_KEY_ARN`, the storage CMK that presigned uploads must use. 
 
@@ -69,16 +68,22 @@ figures/                       reserved, not written in production
 - Objects are partitioned by the **owning user**, not by document or draft. One user's drafts across all documents share `documents/<userId>/uploads/`. The link from an object to a document or draft exists only in Postgres (`draft.s3_key`, `document_ingest_job.s3_key`).
 - Ownership is enforced by this prefix. `POST /v1/documents` and `POST /v1/documents/{id}/drafts` return `403 PERMISSION_DENIED` unless `source.key` starts with `documents/<caller userId>/`.
 
-### 3.2 Reference bucket
+### 3.2 Reference bucket (unused)
 
-```
-document-types/
-  <documentTypeId>/            document_type.id (UUID)
-    <file>                     UTF-8 text, usually .txt
-```
+WREN has no reference documents: all coaching configuration comes from the department and Document Type prompts. No code reads or writes this bucket, and it has no SSM parameter or environment variable.
 
-- The Feedback Engine lists `document-types/<documentTypeId>/` with no delimiter, so objects in nested sub-prefixes are included too.
-- This prefix is the only thing that links a file to a Document Type. The `reference_material.s3_key` column is catalog metadata, and the engine does not read it.
+The bucket still exists only because earlier Compute stacks imported its name from the Storage stack, and CloudFormation will not delete an export that is in use. Remove it in two steps:
+
+1. Deploy the current code to every environment. Compute stops importing the name; Storage keeps exporting it and drops the SSM parameter.
+2. Remove the bucket, its CloudTrail data-event selector, and the `exportValue` call from `StorageResources.ts` / `StorageStack.ts`, and deploy Storage again.
+
+The bucket uses `RemovalPolicy.RETAIN`, so CloudFormation leaves it in the account after step 2. Empty it (including object versions) and delete it by hand. Find its name with:
+
+```sh
+aws cloudformation describe-stack-resource \
+  --stack-name wren-dev-Storage --logical-resource-id StorageReferenceBucket77460B50 \
+  --query StackResourceDetail.PhysicalResourceId --output text
+```
 
 ### 3.3 CloudFront access logs bucket
 
@@ -143,34 +148,7 @@ Examples:
 | `Mémoire final.pdf` | `documents/3f6c2a9e-8b41-4d2e-9c7a-1b2d3e4f5a6b/uploads/0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f-M_moire final.pdf` |
 | `memo#1&notes.PDF` | `documents/3f6c2a9e-8b41-4d2e-9c7a-1b2d3e4f5a6b/uploads/5b6c7d8e-9f0a-4b1c-9d2e-3f4a5b6c7d8e-memo_1_notes.PDF` |
 
-### 4.2 Reference material (Reference bucket)
-
-The Feedback Engine reads this bucket for every feedback run (`load_reference_material` in `backend/engine/python/handler.py`). The Admin Lambda has `PutObject` permission, but `referenceMaterialService.ts` manages only the catalog row.
-
-```
-document-types/<documentTypeId>/<NN>_<title>.txt
-```
-
-- Objects are sorted by key before the character caps in `wren_engine/debrief_budget.py` are applied, so a numeric prefix (`01_`, `02_`, …) controls which files survive the cap.
-- The file's title in the prompt is the last key segment with `.txt` removed.
-- Every object is decoded as UTF-8.
-
-Examples:
-
-```
-document-types/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/01_style-guide.txt
-document-types/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/02_citation-rules.txt
-```
-
-Upload with, for example:
-
-```sh
-aws s3 cp 01_style-guide.txt "s3://$(aws ssm get-parameter --name /wren-dev/storage/reference-bucket-name --query Parameter.Value --output text)/document-types/<documentTypeId>/01_style-guide.txt"
-```
-
-The bucket's default encryption applies the storage CMK, so no extra encryption flags are needed.
-
-### 4.3 Bootstrap source snapshot (CDK bootstrap assets bucket)
+### 4.2 Bootstrap source snapshot (CDK bootstrap assets bucket)
 
 Built in `uploadCommitSnapshot` (`cdk/scripts/operations/deployWorkflow.ts`) using `CicdStack.bootstrapSourcePrefixFor()`:
 
@@ -195,14 +173,13 @@ None of the lifecycle rules filters by prefix. They apply to the whole bucket, o
 | Pipeline artifacts | `ExpirePipelineArtifacts` | Expire after 90 days; abort multipart uploads after 7 days |
 
 - `orphan-upload=true` is the only object tag WREN sets. No code writes user-defined object metadata.
-- The Documents and Reference buckets are versioned. Deleting a document (`DELETE /v1/documents/{id}`) runs `DeleteObjects` without a version ID. That adds delete markers, and the underlying bytes are removed later by the noncurrent-version rule, within 365 days.
+- The Documents bucket is versioned. Deleting a document (`DELETE /v1/documents/{id}`) runs `DeleteObjects` without a version ID. That adds delete markers, and the underlying bytes are removed later by the noncurrent-version rule, within 365 days.
 
 ## 6. Finding the deployed bucket names
 
 ```sh
-# Documents / Reference (data-plane Region)
+# Documents (data-plane Region)
 aws ssm get-parameter --name /wren-dev/storage/documents-bucket-name --query Parameter.Value --output text
-aws ssm get-parameter --name /wren-dev/storage/reference-bucket-name --query Parameter.Value --output text
 
 # CloudFront access logs (us-east-1)
 aws cloudformation describe-stack-resource --region us-east-1 \

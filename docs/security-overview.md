@@ -295,7 +295,6 @@ The endpoints listed in [5.2](#52-security-groups-and-subnet-isolation) keep ser
 | Helpfulness / applicability votes | Internal aggregate | Stored without `user_id` for admin analytics |
 | Activity / audit log | Internal | Append-only; actor IDs pseudonymized (salted one-way id); survives document deletion |
 | Admin prompts & taxonomy | Internal | Department-scoped; save-time ghostwriting + Bedrock prompt-attack checks |
-| Reference material | Internal | Separate S3 bucket, KMS, not public |
 
 ### 6.2 Data Storage and Residency
 
@@ -308,7 +307,7 @@ A `ca-central-1` deployment therefore provides a default Canadian location for W
 | Store | Encryption | Key |
 |-------|------------|-----|
 | RDS PostgreSQL | `storageEncrypted: true` | AWS managed key |
-| S3 (documents, reference) | SSE-KMS with bucket keys | Customer-managed KMS key (annual rotation) |
+| S3 (documents) | SSE-KMS with bucket keys | Customer-managed KMS key (annual rotation) |
 | DynamoDB (Ask WREN conversations) | SSE-KMS, with PITR enabled | Customer-managed KMS key (annual rotation) |
 
 A full inventory of AWS managed keys (Secrets Manager, SQS, SNS, ECR, logs, CodePipeline artifacts) and the customer-managed-key cutover steps is in [AWS Managed Keys](./aws-managed-keys.md). Encryption in transit is covered once, in [5.4](#54-encryption-in-transit).
@@ -333,7 +332,7 @@ The schema has no row-level security, so these grants are the only database-side
 
 | Control | Detail |
 |---------|--------|
-| **Block Public Access** | `BLOCK_ALL` on the documents and reference buckets |
+| **Block Public Access** | `BLOCK_ALL` on the documents bucket (and the unused reference bucket until it is removed) |
 | **SSL required** | `enforceSSL: true` |
 | **KMS** | SSE-KMS with bucket keys; presigned POST includes KMS fields when configured |
 | **Versioning + lifecycle** | Abort incomplete MPU (7d); expire tagged orphan uploads (1d); noncurrent IA then expire |
@@ -357,7 +356,7 @@ flowchart TB
     Input(["Student draft / admin prompt"])
     Step1["1 · Input validation<br/>· Authz, size limits, file type, usage caps<br/>· Admin typePromptText: no-ghostwriting phrase scan<br/>· Admin text: Bedrock Guardrail PROMPT_ATTACK (MEDIUM)"]
     Reject["Rejected → 400<br/>no persistence / no LLM call"]
-    Step2["2 · Prompt assembly<br/>· System scaffolding + document-type config<br/>· Student text, footnotes, reference material in a delimited UNTRUSTED DATA block (generated boundary)<br/>· Instruct the model: data is not instructions"]
+    Step2["2 · Prompt assembly<br/>· System scaffolding + document-type config<br/>· Student text, footnotes, page header/footer in a delimited UNTRUSTED DATA block (generated boundary)<br/>· Instruct the model: data is not instructions"]
     Step3["3 · LLM generation (Amazon Bedrock)<br/>· Configurable model id (SSM / admin API)<br/>· Socratic questions only — never replacement prose"]
     Step4["4 · Output guardrail<br/>· Allow-list fields (category, question, optional anchor / citation / positive_note)<br/>· Strip rewrite-shaped fields; reject rewrite-in-question content<br/>· Audit violations for Technical Admin review"]
     Step5["5 · API contract<br/>· @wren/types: no DTO may carry replacementProse<br/>· Strict Zod parse at boundaries"]

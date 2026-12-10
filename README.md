@@ -88,7 +88,7 @@ See the [User Guide](docs/user-guide.md) for how students and department admins 
 - **Amazon Textract** for scanned / digital PDF extraction
 - **Amazon SQS** for async feedback jobs (plus a DLQ)
 - **Amazon RDS PostgreSQL 16**, reached through **RDS Proxy** (TLS).
-- **Amazon S3** for document and reference-material bytes
+- **Amazon S3** for document bytes
 - **Amazon DynamoDB** for Ask WREN conversation state
 - **API Gateway** (REST) from the OpenAPI spec
 - **AWS AppSync** for realtime debrief notifications

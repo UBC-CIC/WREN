@@ -13,7 +13,7 @@ This document distinguishes between two things that are easy to conflate:
 
 The document separates what the CDK code declares from what AWS provisions. Each section states the CDK configuration first and identifies the resulting AWS encryption mechanism where it is known. Where the mechanism depends on service or account configuration, confirm it against the deployed resource.
 
-Already on a CMK: the documents S3 bucket, reference S3 bucket, and the Ask WREN DynamoDB `ConversationHistory` table. These use the storage key in `cdk/lib/constructs/StorageResources.ts` (`enableKeyRotation: true`, `RemovalPolicy.RETAIN`), and Compute calls `storageEncryptionKey.grantEncryptDecrypt` for the Document, Admin, and Feedback Orchestrator functions.
+Already on a CMK: the documents S3 bucket and the Ask WREN DynamoDB `ConversationHistory` table. These use the storage key in `cdk/lib/constructs/StorageResources.ts` (`enableKeyRotation: true`, `RemovalPolicy.RETAIN`), and Compute calls `storageEncryptionKey.grantEncryptDecrypt` for the Document and Feedback Orchestrator functions. The unused reference bucket also uses this key until it is removed.
 
 ---
 
@@ -105,7 +105,7 @@ Current behaviour
 
 CDK: `new codepipeline.Pipeline(...)` does not pass `artifactBucket`, so CDK creates a default artifact bucket.
 
-AWS: that bucket uses SSE-S3 (AES-256, S3-managed encryption — not a KMS key). The application document and reference buckets already use SSE-KMS with the storage CMK (`StorageResources.ts`); leave those unchanged.
+AWS: that bucket uses SSE-S3 (AES-256, S3-managed encryption — not a KMS key). The application documents bucket already uses SSE-KMS with the storage CMK (`StorageResources.ts`); leave those unchanged.
 
 To use a CMK
 

@@ -58,7 +58,7 @@ Default naming uses project `wren` and environment `dev`, so stacks are named `w
 | --------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `Config`        | Data-plane Region                                    | SSM Parameter Store (display name, Bedrock model id) and a Bedrock Guardrail                                                         |
 | `Vpc`           | Data-plane Region                                    | Three-tier VPC, NAT gateway, VPC endpoints, flow logs                                                                                |
-| `Storage`       | Data-plane Region                                    | S3 buckets (documents, reference material) and DynamoDB conversation table                                                           |
+| `Storage`       | Data-plane Region                                    | S3 documents bucket and DynamoDB conversation table                                                           |
 | `Cognito`       | Data-plane Region                                    | User pool, app client, `SystemAdmin` group                                                                                           |
 | `Database`      | Data-plane Region                                    | RDS PostgreSQL 16.13 (`db.t3.medium`), RDS Proxy, schema migrations                                                                  |
 | `Cicd`          | Data-plane Region                                    | Always-present ECR repo/import + Compute permissions boundary; CodePipeline built by default (opt out with `WREN_ENABLE_CICD=false`) |

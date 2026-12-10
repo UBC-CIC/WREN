@@ -485,7 +485,7 @@ To support another file type, extend the content-type allow-lists in the Documen
 
 The Feedback Engine is **not a RAG system**, by decision. It compares drafts and generates **Socratic** questions. 
 
-Reference grounding is full-text. `handler.load_reference_material` reads every UTF-8 file under `document-types/{documentTypeId}/` in the reference bucket, and the prompt assembler takes them in S3 key order up to 4,000 characters per file and 12,000 in total (`wren_engine/debrief_budget.py`). To control which files survive the cap, prefix file names (`01_`, `02_`, …). When the cap cuts anything the engine logs a warning and emits `WREN/FeedbackEngine` EMF metrics (`ReferenceCapApplied`, `ReferenceFilesTruncated`, `ReferenceFilesDropped`, `ReferenceCharsOmitted`). If those fire regularly for a Document Type, revisit the decision (see design.md "Reference grounding (full-text)").
+There are no reference documents. Everything the model knows about a Document Type comes from the department prompt and the Document Type configuration (instructions, restrictions, notes, taxonomy, per-category criteria, tone, and density). To change what the model is grounded in, edit those prompts.
 
 To change coaching behavior:
 
@@ -566,7 +566,7 @@ For the full first-time deployment order, Bedrock and ECR setup, Amplify, the fi
 
 ## 10. Encryption
 
-Storage uses a **customer-managed KMS key** with rotation enabled (`StorageResources.ts`), covering the documents and reference S3 buckets and the DynamoDB conversation table. RDS and Secrets Manager use **AWS-managed keys** unless you explicitly configure a CMK. Presigned uploads include `x-amz-server-side-encryption` and the key id when `DOCUMENTS_KMS_KEY_ARN` is set; keep this in sync with the bucket key.
+Storage uses a **customer-managed KMS key** with rotation enabled (`StorageResources.ts`), covering the documents S3 bucket and the DynamoDB conversation table. RDS and Secrets Manager use **AWS-managed keys** unless you explicitly configure a CMK. Presigned uploads include `x-amz-server-side-encryption` and the key id when `DOCUMENTS_KMS_KEY_ARN` is set; keep this in sync with the bucket key.
 
 For CDK property names, IAM grants, and the step-by-step CMK changes for each store, see [AWS Managed Keys](./aws-managed-keys.md).
 

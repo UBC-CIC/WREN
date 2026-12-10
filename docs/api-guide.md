@@ -641,7 +641,7 @@ Get feedback items and anchors for a draft (defaults to latest).
 
 Response fields:
 
-- `items`: feedback items. Each has `id`, `documentId`, `errorCategoryId`, `kind`, `questionText`, `sourceDraftId`, `createdAt`, and optional (present only when set) `quotedText`, `currentAnchorId`, `resolvedHighlight` (`{ paragraphIndex, startOffset, endOffset }`), `positiveNote`, and `citationReferenceId`. `kind` is typically `inline`, `structural`, or `strength` (the handler passes the stored value through without constraining it).
+- `items`: feedback items. Each has `id`, `documentId`, `errorCategoryId`, `kind`, `questionText`, `sourceDraftId`, `createdAt`, and optional (present only when set) `quotedText`, `currentAnchorId`, `resolvedHighlight` (`{ paragraphIndex, startOffset, endOffset }`), and `positiveNote`. `kind` is typically `inline`, `structural`, or `strength` (the handler passes the stored value through without constraining it).
 - `anchors`: each has `id`, `feedbackItemId`, `draftId`, `paragraphIndex`, `startOffset`, `endOffset`, `contentFingerprint`, `state` (`active` or `removed`).
 - `categoryNames`: object map of `errorCategoryId` → category name.
 - `progressSummary`: array of `{ category, tendency, description }` objects, where `tendency` is `improving`, `persistent`, or `emerging`.

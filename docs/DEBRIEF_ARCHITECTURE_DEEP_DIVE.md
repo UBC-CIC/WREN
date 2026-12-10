@@ -75,7 +75,7 @@ This decouples the AI workload from the API Gateway timeout, allowing feedback g
 The Feedback Engine runs as an SQS-triggered Lambda. Conceptually it moves through five stages:
 
 1. **Load configuration** — document-type settings (tone, density, category priority, any model override) and the error-category taxonomy.
-2. **Load content** — the draft's paragraph segments plus any reference material for the document type.
+2. **Load content** — the draft's paragraph segments, footnotes, and page header/footer.
 3. **Assemble and invoke the model** — build the three-layer prompt (see [§3](#3-prompt-architecture)) and make a single model call.
 4. **Persist feedback** — parse the model output and write `feedback_item` rows, each with an `anchor` locating it in the draft.
 5. **Evaluate the previous draft** — if this is a revision, compare it against the prior draft and update resolution history (see [§5](#5-resolution-tracking)).
@@ -108,7 +108,9 @@ Lives in the **user message**, subordinate to Layer 1. Owned by the department a
 - Document-type instructions, structure, restrictions, and notes.
 - Tone and density descriptions.
 
-### Layer 3 — Untrusted content (student document + reference material)
+WREN has no reference documents. Everything the model knows about a document type comes from this layer.
+
+### Layer 3 — Untrusted content (student document)
 
 Lives in the **user message**, wrapped in randomized boundary tokens so the model can tell content apart from instructions.
 

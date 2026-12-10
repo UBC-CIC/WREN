@@ -121,8 +121,8 @@ layers, pure and dependency-free (no cloud calls):
 1. `SystemScaffolding` (outer, authoritative, Technical-Admin-owned) — cross-type
    instructions, output schema, no-ghostwriting guardrail text.
 2. `DocumentTypePromptConfig` (inner, Department-Admin-owned) — taxonomy, tone,
-   density, category priority, type instructions, reference-grounding notes.
-3. `UntrustedContent` (submitted text / Reference Material) — rendered ONLY
+   density, category priority, type instructions, tone description.
+3. `UntrustedContent` (submitted text, footnotes, page header/footer) — rendered ONLY
    inside a randomized-boundary-delimited data block in the user message,
    never in the system message, so embedded instructions cannot override the
    system layer or the guardrail (REQ-SEC-PROMPTINJECT-01).

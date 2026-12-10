@@ -246,7 +246,6 @@ The diagram is generated from [`wren-schema.dbml`](./wren-schema.dbml) via [dbdi
 | Store | Contents |
 | --- | --- |
 | S3 documents bucket | Upload objects, draft bytes (`draft.s3_key`) |
-| S3 reference bucket | Reference material files |
 | DynamoDB `{prefix}-ConversationHistory` | Ask WREN messages (`sessionId`, `ttl`) |
 | Cognito | Passwords, MFA, `SystemAdmin` group — not app roles after first login |
 | Systems Manager Parameter Store | Bedrock model id and other non-secret runtime config |
@@ -406,25 +405,6 @@ Business labels for organizing work; does not drive taxonomy.
 | `name` | text | Topic name |
 | `created_at` | timestamptz | Creation time |
 
-#### `reference_material` table
-
-Two-tier sources the engine may cite.
-
-| Column | Type | Description |
-| --- | --- | --- |
-| `id` | uuid (PK) | Unique identifier |
-| `tier` | text | `department` or `type` |
-| `department_id` | uuid (FK → `department`) | Set for department-tier rows; cascade delete |
-| `document_type_id` | uuid (FK → `document_type`) | Set for type-tier rows; cascade delete |
-| `title` | text | Title |
-| `section` | text | Optional section |
-| `content_kind` | text | `file`, `text`, or `html` |
-| `s3_key` | text | Object key when `file` |
-| `inline_content` | text | Inline text/html |
-| `created_at` | timestamptz | Creation time |
-
-The `tier` CHECK accepts only `department` / `type` (migration `0004`). There is no embedding column or vector table: the Feedback Engine grounds on reference files read in full from S3 (`document-types/{documentTypeId}/`), not on these catalog rows.
-
 ---
 
 ### Document, Draft, and Ingest Tables
@@ -500,7 +480,6 @@ Async PDF ingest.
 | `positive_note` | text | Affirmation for `strength` items |
 | `quoted_text` | text | Verbatim cited span |
 | `current_anchor_id` | uuid (FK → `anchor`) | Set null on delete |
-| `citation_reference_id` | uuid (FK → `reference_material`) | Set null on delete |
 | `source_draft_id` | uuid (FK → `draft`) | Draft that generated this item; cascade delete |
 | `created_at` | timestamptz | Creation time |
 
@@ -727,17 +706,6 @@ Applied by the Database stack migration runner. Do not edit applied files; add a
 - `unread`
 - `read`
 - `dismissed`
-
-#### `reference_material.tier`
-
-- `department`
-- `type`
-
-#### `reference_material.content_kind`
-
-- `file`
-- `text`
-- `html`
 
 #### Document `status` (application, not a SQL enum)
 
