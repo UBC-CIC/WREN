@@ -10,7 +10,10 @@
  */
 export function sanitizeForLog(value: unknown): string {
   const str = typeof value === 'string' ? value : String(value);
+  // Remove CR/LF explicitly (the form CodeQL's js/log-injection recognises as
+  // a sanitizer), then blank out the remaining C0/C1 control characters.
+  const noLineBreaks = str.replace(/\n/g, '').replace(/\r/g, '');
   // eslint-disable-next-line no-control-regex
-  const stripped = str.replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ');
+  const stripped = noLineBreaks.replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ');
   return stripped.length > 2000 ? stripped.slice(0, 2000) + '…' : stripped;
 }

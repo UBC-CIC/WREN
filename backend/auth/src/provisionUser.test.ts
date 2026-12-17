@@ -526,7 +526,9 @@ describe('ensureAppUser — email relink hardening', () => {
 
     await ensureAppUser(db, input(), deps);
 
-    expect(JSON.stringify(audits)).not.toMatch(/example\.com/i);
+    const serialized = JSON.stringify(audits).toLowerCase();
+    expect(serialized).not.toContain('first.admin');
+    expect(serialized).not.toContain('@example.com');
   });
 
   it('fails closed (no relink) without a transactional handle', async () => {

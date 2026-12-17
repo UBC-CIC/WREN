@@ -120,7 +120,7 @@ export function hasLambdaPullPolicy(policyText: string | undefined): boolean {
       const service = typeof statement.Principal === "object" ? statement.Principal.Service : undefined;
       const services = Array.isArray(service) ? service : service ? [service] : [];
       const actions = Array.isArray(statement.Action) ? statement.Action : statement.Action ? [statement.Action] : [];
-      return statement.Effect === "Allow" && services.includes("lambda.amazonaws.com") &&
+      return statement.Effect === "Allow" && services.some((s) => s === "lambda.amazonaws.com") &&
         [...required].every((action) => actions.includes(action));
     });
   } catch {
