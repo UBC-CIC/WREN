@@ -1,31 +1,43 @@
-"""Per-model ``thinking`` request field and reply-text extraction.
+"""Per-model request fields and reply-text extraction for Anthropic models.
 
 Python mirror of ``backend/feedback/src/bedrockThinking.ts``.
 
-Claude 5 and later models run adaptive thinking when a request omits the
-``thinking`` field, so their responses can start with a ``thinking`` block and
-spend output tokens on reasoning. Each model accepts a different value to turn
-up-front thinking off, and each value is a 400 on models that don't accept it:
+Claude 5 and later models differ from Claude Sonnet 4.6 in two ways that break
+an unchanged request body:
 
-  - Claude Haiku 5.5:  ``{"type": "disabled"}``      (``between_tools`` => 400)
-  - Claude Sonnet 5.5: ``{"type": "between_tools"}`` (``disabled`` => 400)
+1. They run adaptive thinking when a request omits the ``thinking`` field, so
+   responses can start with a ``thinking`` block and spend output tokens on
+   reasoning. Each model accepts a different value to turn up-front thinking
+   off, and each value is a 400 on models that don't accept it:
+     - Claude Haiku 5.5:  ``{"type": "disabled"}``      (``between_tools`` => 400)
+     - Claude Sonnet 5.5: ``{"type": "between_tools"}`` (``disabled`` => 400)
+2. They reject ``temperature`` with a 400 ("`temperature` is deprecated for
+   this model"), verified against Bedrock in ca-central-1.
 
-The value is therefore chosen per model. Models absent from the registry
-(including Claude Sonnet 4.6, which does not think unless asked) get no
-``thinking`` field, so their request bytes are unchanged.
+Models absent from the registry (including Claude Sonnet 4.6) keep
+``temperature`` and get no ``thinking`` field, so their request bytes are
+unchanged.
 
 Source: https://docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-adaptive-thinking.html
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from .cache_policy import normalize_model_key
 
+
+@dataclass(frozen=True)
+class _ModelRequestRules:
+    thinking_off_type: str
+    accepts_temperature: bool
+
+
 # Keyed by NORMALIZED model id (region prefix stripped, lower-cased).
-_THINKING_OFF_REGISTRY: dict[str, str] = {
-    "anthropic.claude-haiku-5-5": "disabled",
-    "anthropic.claude-sonnet-5-5": "between_tools",
+_MODEL_REQUEST_REGISTRY: dict[str, _ModelRequestRules] = {
+    "anthropic.claude-haiku-5-5": _ModelRequestRules("disabled", accepts_temperature=False),
+    "anthropic.claude-sonnet-5-5": _ModelRequestRules("between_tools", accepts_temperature=False),
 }
 
 
@@ -34,15 +46,24 @@ def thinking_off_for(model_id: str) -> Optional[dict[str, str]]:
 
     Returns ``None`` when the model needs no ``thinking`` field.
     """
-    thinking_type = _THINKING_OFF_REGISTRY.get(normalize_model_key(model_id))
-    return {"type": thinking_type} if thinking_type else None
+    rules = _MODEL_REQUEST_REGISTRY.get(normalize_model_key(model_id))
+    return {"type": rules.thinking_off_type} if rules else None
 
 
-def apply_thinking_off(body: dict[str, Any], model_id: str) -> dict[str, Any]:
-    """Add the per-model ``thinking`` field to ``body`` in place and return it.
+def accepts_temperature(model_id: str) -> bool:
+    """Whether ``model_id`` accepts the ``temperature`` field (True if unknown)."""
+    rules = _MODEL_REQUEST_REGISTRY.get(normalize_model_key(model_id))
+    return rules.accepts_temperature if rules else True
 
-    Leaves ``body`` untouched for models without a registry entry.
+
+def apply_model_request_rules(body: dict[str, Any], model_id: str) -> dict[str, Any]:
+    """Adapt an Anthropic request ``body`` to ``model_id`` in place and return it.
+
+    Drops ``temperature`` for models that reject it and adds the per-model
+    ``thinking`` field. Leaves ``body`` untouched for unregistered models.
     """
+    if not accepts_temperature(model_id):
+        body.pop("temperature", None)
     thinking = thinking_off_for(model_id)
     if thinking is not None:
         body["thinking"] = thinking

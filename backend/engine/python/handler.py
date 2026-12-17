@@ -97,7 +97,7 @@ from wren_engine.bedrock_telemetry import (
     emit_telemetry,
     parse_invocation_usage,
 )
-from wren_engine.bedrock_thinking import apply_thinking_off, extract_reply_text
+from wren_engine.bedrock_thinking import apply_model_request_rules, extract_reply_text
 from wren_engine.cache_policy import (
     is_cache_validation_error,
     lookup_model_capability,
@@ -841,7 +841,7 @@ def invoke_bedrock(
         }
         if system_text:
             body['system'] = system_text
-        apply_thinking_off(body, model_id)
+        apply_model_request_rules(body, model_id)
 
         response = bedrock_client.invoke_model(
             modelId=model_id,
@@ -1018,7 +1018,7 @@ def build_feedback_primary_request(
     }
     # Keep the thinking mode identical to the plain path: switching it would
     # invalidate the prompt cache.
-    apply_thinking_off(body, model_id)
+    apply_model_request_rules(body, model_id)
     return body, checkpoint_emitted, below_floor, poisoned
 
 
@@ -1236,7 +1236,7 @@ def _send_plain_with_cache_telemetry(
         }
         if system_text:
             body['system'] = system_text
-        apply_thinking_off(body, model_id)
+        apply_model_request_rules(body, model_id)
         response = bedrock_client.invoke_model(modelId=model_id, body=json.dumps(body))
         output = json.loads(response['body'].read())
         text = _require_reply_text(output)
@@ -2127,7 +2127,7 @@ def judge_resolutions_with_llm(
         'system': system_text,
         'messages': [{'role': 'user', 'content': user_text}],
     }
-    apply_thinking_off(body, model_id)
+    apply_model_request_rules(body, model_id)
 
     def _parse_verdicts(text: str) -> dict[str, ResolutionStatus]:
         if text.startswith('```'):
